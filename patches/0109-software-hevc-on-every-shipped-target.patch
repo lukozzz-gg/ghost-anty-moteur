@@ -289,3 +289,39 @@ index c748234..a03548b 100644
 +    "libavcodec/aarch64/hevcpred_neon.S",
 +  ]
 +}
+diff --git a/third_party/ffmpeg/ffmpeg_generated.gni b/third_party/ffmpeg/ffmpeg_generated.gni
+--- a/third_party/ffmpeg/ffmpeg_generated.gni
++++ b/third_party/ffmpeg/ffmpeg_generated.gni
+@@ -631,6 +631,7 @@
+     "libavcodec/hevc/sei.c",
+     "libavcodec/x86/h26x/h2656dsp.c",
+     "libavcodec/x86/hevc/dsp_init.c",
++    "libavcodec/x86/hevc/pred_init.c",
+   ]
+   ffmpeg_asm_sources += [
+     "libavcodec/x86/h26x/h2656_inter.asm",
+@@ -639,6 +640,7 @@
+     "libavcodec/x86/hevc/dequant.asm",
+     "libavcodec/x86/hevc/idct.asm",
+     "libavcodec/x86/hevc/mc.asm",
++    "libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm",
+     "libavcodec/x86/hevc/sao.asm",
+     "libavcodec/x86/hevc/sao_10bit.asm",
+   ]
+@@ -647,6 +649,9 @@
+     "libavcodec/hevc/parse.c",
+     "libavcodec/hevc/parser.c",
+   ]
++  ffmpeg_asm_deps += [
++    "libavcodec/x86/hevc/pred.asm",
++  ]
+   ffmpeg_asm_include_dirs += [
+     "//third_party/ffmpeg/libavcodec/x86",
+     "//third_party/ffmpeg/libavcodec/x86/h26x",
+diff --git a/third_party/ffmpeg/libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm b/third_party/ffmpeg/libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm
+new file mode 100644
+--- /dev/null
++++ b/third_party/ffmpeg/libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm
+@@ -0,0 +1,2 @@
++; Renamed copy: pred.c and pred.asm share a basename. See crbug.com/495833.
++%include "../../third_party/ffmpeg/libavcodec/x86/hevc/pred.asm"
