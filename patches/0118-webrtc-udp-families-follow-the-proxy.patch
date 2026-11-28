@@ -423,7 +423,7 @@ index 7c709d72e4..2d25b3fff2 100644
    bool get_network_list_changed() { return network_list_changed_; }
  
 diff --git a/services/network/p2p/socket_udp.cc b/services/network/p2p/socket_udp.cc
-index 77373a1bfd..e16db90e97 100644
+index 5606c601cc..b0b4480b6f 100644
 --- a/services/network/p2p/socket_udp.cc
 +++ b/services/network/p2p/socket_udp.cc
 @@ -287,10 +287,15 @@ void P2PSocketUdp::OnEgressReady(net::IPEndPoint remote_address, int result) {
@@ -472,10 +472,10 @@ index 036f96f2b2..03eda42f82 100644
  
  interface P2PSocketManager {
 diff --git a/third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.cc b/third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.cc
-index c3b91715dc..921fac28f0 100644
+index ba3d20ad79..6459092360 100644
 --- a/third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.cc
 +++ b/third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.cc
-@@ -1089,6 +1089,25 @@ PeerConnectionDependencyFactory::CreatePortAllocator(
+@@ -1125,6 +1125,25 @@ PeerConnectionDependencyFactory::CreatePortAllocator(
      }
    }
  
@@ -698,7 +698,7 @@ index 9ee9a24d24..27b3b3af5f 100644
                     P2PSocketDispatcher>
        network_notification_client_receiver_;
 diff --git a/third_party/webrtc/p2p/base/stun_port.cc b/third_party/webrtc/p2p/base/stun_port.cc
-index e35c9ca91f..edd1e0daeb 100644
+index 843c212..1b661e3 100644
 --- a/third_party/webrtc/p2p/base/stun_port.cc
 +++ b/third_party/webrtc/p2p/base/stun_port.cc
 @@ -240,6 +240,10 @@ bool UDPPort::Init() {
@@ -709,13 +709,13 @@ index e35c9ca91f..edd1e0daeb 100644
 +      this, [this](AsyncPacketSocket* socket, int error) {
 +        OnSocketClosed(socket, error);
 +      });
-   return true;
- }
- 
-@@ -250,12 +254,19 @@ UDPPort::~UDPPort() {
-   socket_->UnsubscribeSentPacket(this);
+   socket_->SubscribeCloseEvent(this,
+                                [this](AsyncPacketSocket* socket, int error) {
+                                  OnSocketClose(socket, error);
+@@ -255,12 +259,19 @@ UDPPort::~UDPPort() {
    socket_->UnsubscribeReadyToSend(this);
    socket_->UnsubscribeAddressReady(this);
+   socket_->UnsubscribeCloseEvent(this);
 +  socket_->UnsubscribeCloseEvent(this);
  }
  
@@ -732,7 +732,7 @@ index e35c9ca91f..edd1e0daeb 100644
    }
  }
  
-@@ -397,6 +408,26 @@ void UDPPort::OnLocalAddressReady(AsyncPacketSocket* /* socket */,
+@@ -402,6 +413,26 @@ void UDPPort::OnLocalAddressReady(AsyncPacketSocket* /* socket */,
    MaybePrepareStunCandidate();
  }
  
@@ -760,10 +760,10 @@ index e35c9ca91f..edd1e0daeb 100644
    MaybeSetPortCompleteOrError();
  }
 diff --git a/third_party/webrtc/p2p/base/stun_port.h b/third_party/webrtc/p2p/base/stun_port.h
-index 3baaf138f7..9bf455f2e6 100644
+index 2cf5c82..59b0fc1 100644
 --- a/third_party/webrtc/p2p/base/stun_port.h
 +++ b/third_party/webrtc/p2p/base/stun_port.h
-@@ -139,6 +139,13 @@ class RTC_EXPORT UDPPort : public Port {
+@@ -141,6 +141,13 @@ class RTC_EXPORT UDPPort : public Port {
    void OnLocalAddressReady(AsyncPacketSocket* socket,
                             const SocketAddress& address);
  

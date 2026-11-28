@@ -9,10 +9,10 @@ page console gets no deprecation warning about the fallback, and
 --disable-features=AllowSwiftShaderFallback turns it off.
 
 diff --git a/gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc b/gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc
-index 806df82713..3c5d785443 100644
+index f7f62441bf..bcaa3bdf28 100644
 --- a/gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc
 +++ b/gpu/command_buffer/service/gles2_cmd_decoder_passthrough.cc
-@@ -36,6 +36,7 @@
+@@ -43,6 +43,7 @@
  #include "gpu/config/gpu_finch_features.h"
  #include "gpu/config/gpu_switches.h"
  #include "third_party/perfetto/include/perfetto/tracing/track.h"
@@ -20,7 +20,7 @@ index 806df82713..3c5d785443 100644
  #include "ui/gl/gl_implementation.h"
  #include "ui/gl/gl_utils.h"
  #include "ui/gl/gl_version_info.h"
-@@ -1191,11 +1192,22 @@ gpu::ContextResult GLES2DecoderPassthroughImpl::Initialize(
+@@ -1326,11 +1327,22 @@ gpu::ContextResult GLES2DecoderPassthroughImpl::Initialize(
      CheckErrorCallbackState();
    }
  
@@ -47,17 +47,18 @@ index 806df82713..3c5d785443 100644
          "Automatic fallback to software WebGL has been deprecated. Please use "
          "the --enable-unsafe-swiftshader "
 diff --git a/ui/gl/gl_features.cc b/ui/gl/gl_features.cc
-index 7cea474aa5..5722e7432b 100644
+index d35e3fcf5f..c54d752a18 100644
 --- a/ui/gl/gl_features.cc
 +++ b/ui/gl/gl_features.cc
-@@ -316,9 +316,40 @@ bool IsSwiftShaderUsedForWebGLByCommandLine(
+@@ -283,6 +283,45 @@ bool IsSwiftShaderAllowed(const base::CommandLine* command_line) {
+   return true;
  }
- #endif
- 
--// Allow fallback to SwfitShader without command line flags during the
--// deprecation period.
--BASE_FEATURE(kAllowSwiftShaderFallback, base::FEATURE_DISABLED_BY_DEFAULT);
+ #else
 +// Allow fallback to SwiftShader without command line flags.
++//
++// Chromium 158 removed the feature itself and allows SwiftShader only on a
++// command-line switch; it is defined again here and consulted by
++// IsSwiftShaderAllowed() below, as it was through Chrome 157.
 +//
 +// Upstream deprecated this from Chrome 130 and removed it on Linux and macOS
 +// from Chrome 139, leaving the default disabled, so on a host with no usable
@@ -91,6 +92,16 @@ index 7cea474aa5..5722e7432b 100644
 +//
 +// --disable-features=AllowSwiftShaderFallback remains the way to turn it off.
 +BASE_FEATURE(kAllowSwiftShaderFallback, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ bool IsSwiftShaderAllowed(const base::CommandLine* command_line) {
+   // If the switch to opt-into unsafe SwiftShader is present, always allow
+   // SwiftShader.
+@@ -299,7 +338,7 @@ bool IsSwiftShaderAllowed(const base::CommandLine* command_line) {
+     return true;
+   }
  
- bool IsSwiftShaderAllowedByFeature() {
-   return base::FeatureList::IsEnabled(kAllowSwiftShaderFallback);
+-  return false;
++  return base::FeatureList::IsEnabled(kAllowSwiftShaderFallback);
+ }
+ 
+ bool IsSwiftShaderUsedForWebGLByCommandLine(
