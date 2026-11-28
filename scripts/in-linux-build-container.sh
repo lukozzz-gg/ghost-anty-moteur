@@ -96,7 +96,7 @@ PY
 )"
 tag="apostate-linux-build:$input_hash"
 if ! docker image inspect "$tag" >/dev/null 2>&1; then
-  docker build --platform linux/amd64 --label "org.apostate.build-inputs=$input_hash" \
+  docker build --network host --platform linux/amd64 --label "org.apostate.build-inputs=$input_hash" \
     --label "org.apostate.chromium-revision=$chromium_revision" \
     --label "org.apostate.build-target=$target" --tag "$tag" "$context"
 fi
@@ -130,5 +130,5 @@ env_args=(--env DEPOT_TOOLS_UPDATE=0 --env DEPOT_TOOLS_METRICS=0 --env HOME=/tmp
           --env "APOSTATE_WORKSPACE=$workspace" --env "APOSTATE_BUILD_IMAGE_ID=$image_id")
 if [[ -n "${APOSTATE_JOBS:-}" ]]; then env_args+=(--env "APOSTATE_JOBS=$APOSTATE_JOBS"); fi
 if [[ -n "${APOSTATE_FRESH_BUILD:-}" ]]; then env_args+=(--env "APOSTATE_FRESH_BUILD=$APOSTATE_FRESH_BUILD"); fi
-docker run --rm --init --user "$run_user" --workdir "$REPO_ROOT" \
+docker run --rm --init --network host --user "$run_user" --workdir "$REPO_ROOT" \
   "${mounts[@]}" "${env_args[@]}" --entrypoint /bin/bash "$image_id" "$command_path" "$@"
