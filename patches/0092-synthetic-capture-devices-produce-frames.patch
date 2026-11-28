@@ -795,7 +795,7 @@ index 0000000000..093e4f6c36
 +
 +  const base::TimeTicks now = base::TimeTicks::Now();
 +  VideoFrameMetadata metadata;
-+  metadata.source_size = format_.frame_size;
++  metadata.capture.source_size = format_.frame_size;
 +  metadata.device_scale_factor = 1.0f;
 +  client_->OnIncomingCapturedData(
 +      frame_.as_span(), format_,
