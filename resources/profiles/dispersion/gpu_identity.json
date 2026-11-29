@@ -1798,6 +1798,27 @@
       }
      },
      "weight": 5
+    },
+    {
+     "evidence": "catalogue-value",
+     "id": "d3d11-nvidia-geforce-gtx-1650-ti",
+     "member": {
+      "label": "NVIDIA GeForce GTX 1650 Ti",
+      "webgpu_architecture": "turing",
+      "webgpu_measured_on": "NVIDIA GeForce RTX 3070 Ti"
+     },
+     "note": "Renderer string and PCI id 0x1F95 read from Google Chrome 158 on a GTX 1650 Ti laptop on 2026-11-29; everything else as the GTX 1650 option.",
+     "requires": {
+      "anchor": "windows-d3d11-nvidia-0947761dfbe9"
+     },
+     "source": "BDRD capture, Windows 11, 2026-11-29",
+     "value": {
+      "gpu": {
+       "unmasked_renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Ti (0x00001F95) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+       "unmasked_vendor": "Google Inc. (NVIDIA)"
+      }
+     },
+     "weight": 1
     }
    ]
   },

@@ -861,13 +861,14 @@ class CompositionTests(unittest.TestCase):
     def test_voices_are_keyed_on_the_named_application_locale(self) -> None:
         table = resolver.load_dispersion()["voices"]
         self.assertEqual("en-US", resolver._language_key("en-US", table))
-        self.assertEqual("", resolver._language_key("fr-FR", table))
+        self.assertEqual("fr-FR", resolver._language_key("fr-FR", table))
+        self.assertEqual("", resolver._language_key("de-DE", table))
         self.assertEqual("", resolver._language_key(None, table))
         # A single tag keys on itself and a list on its first tag. The table
         # used to be keyed on whole lists, so the bare tag the launchers pass
         # matched no key and the persona lost its own voice set.
         for locale, voices in (("en-US", "windows-en-us"), ("en-GB", "windows-en-gb"),
-                               ("en-GB,en-US,en", "windows-en-gb")):
+                               ("en-GB,en-US,en", "windows-en-gb"), ("fr-FR", "windows-fr-fr")):
             envelope = resolver.resolve_with_diagnostics(
                 dict(BASE_CONFIG, fingerprint_locale=locale))
             self.assertEqual([voices], envelope["diagnostics"]["axes"]["voices"]["options"],
