@@ -581,6 +581,26 @@
     },
     {
      "evidence": "catalogue-value",
+     "id": "metal-apple-m5",
+     "member": {
+      "label": "Apple M5",
+      "webgpu_measured_on": "Apple M4 Max"
+     },
+     "note": "AUTHORED, NOT MEASURED, like metal-apple-m4: only MTLDevice.name changes (Apple M5, a MacBook Air 13 with this chip seen on 10/12/2026); the capability cluster is the measured M4 Max cluster, for the reasons given in the metal-apple-m4 note.",
+     "requires": {
+      "anchor": "macos-metal-apple-850a91233555"
+     },
+     "source": "Apple Mac technical specifications (support.apple.com); MTLDevice.name on Apple silicon is the marketed chip name, confirmed for Apple M4 Max by corpus/anchors/macos-metal-apple-850a91233555.json. Chip is presented only in machine classes Apple shipped it in.",
+     "value": {
+      "gpu": {
+       "unmasked_renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+       "unmasked_vendor": "Google Inc. (Apple)"
+      }
+     },
+     "weight": 12
+    },
+    {
+     "evidence": "catalogue-value",
      "id": "metal-apple-m4-pro",
      "member": {
       "label": "Apple M4 Pro",
