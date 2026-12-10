@@ -1,0 +1,80 @@
+Subject: [PATCH] keyboard: a French persona types on an AZERTY keyboard
+
+A fr-FR persona was served the claimed platform's US layout map. The
+French AZERTY maps of Windows and macOS, read from Google Chrome on a
+French Windows 11 PC and a French MacBook Air on 2026-12-10, are served
+instead when the application locale is fr-FR (or fr).
+
+--- a/content/browser/renderer_host/page_impl.cc
++++ b/content/browser/renderer_host/page_impl.cc
+@@ -49,6 +49,51 @@
+ // backslash, the macOS reference to the section sign and the Linux references
+ // to "<". None of them reports IntlYen or IntlRo, which only a Japanese layout
+ // produces.
++// navigator.keyboard.getLayoutMap() for a French (France) AZERTY keyboard on
++// the claimed platform, read from Google Chrome 159 on a French MacBook Air and
++// from Google Chrome on a French Windows 11 PC on 2026-12-10. A fr-FR persona
++// with the US map above types on a keyboard almost nobody in France owns.
++// macOS also reports IntlRo and IntlYen, as the real map does.
++base::flat_map<std::string, std::string> FrenchLayoutMap(
++    const std::string& platform) {
++  static constexpr std::pair<const char*, const char*> kCommon[] = {
++      {"KeyA", "q"},   {"KeyB", "b"},   {"KeyC", "c"},   {"KeyD", "d"},
++      {"KeyE", "e"},   {"KeyF", "f"},   {"KeyG", "g"},   {"KeyH", "h"},
++      {"KeyI", "i"},   {"KeyJ", "j"},   {"KeyK", "k"},   {"KeyL", "l"},
++      {"KeyM", ","},   {"KeyN", "n"},   {"KeyO", "o"},   {"KeyP", "p"},
++      {"KeyQ", "a"},   {"KeyR", "r"},   {"KeyS", "s"},   {"KeyT", "t"},
++      {"KeyU", "u"},   {"KeyV", "v"},   {"KeyW", "z"},   {"KeyX", "x"},
++      {"KeyY", "y"},   {"KeyZ", "w"},   {"Digit0", "\xC3\xA0"},
++      {"Digit1", "&"}, {"Digit2", "\xC3\xA9"},         {"Digit3", "\""},
++      {"Digit4", "'"}, {"Digit5", "("}, {"Digit7", "\xC3\xA8"},
++      {"Digit9", "\xC3\xA7"},         {"BracketLeft", "^"},
++      {"BracketRight", "$"},            {"Comma", ";"},
++      {"Quote", "\xC3\xB9"},          {"Semicolon", "m"},
++  };
++  static constexpr std::pair<const char*, const char*> kWindows[] = {
++      {"Backquote", "\xC2\xB2"}, {"Backslash", "*"}, {"Digit6", "-"},
++      {"Digit8", "_"},             {"Equal", "="},     {"IntlBackslash", "<"},
++      {"Minus", ")"},              {"Period", ":"},    {"Slash", "!"},
++  };
++  static constexpr std::pair<const char*, const char*> kMac[] = {
++      {"Backquote", "<"},     {"Backslash", "`"},     {"Digit6", "\xC2\xA7"},
++      {"Digit8", "!"},        {"Equal", "-"},         {"IntlBackslash", "@"},
++      {"IntlRo", "<"},        {"IntlYen", "@"},       {"Minus", ")"},
++      {"Period", ":"},        {"Slash", "="},
++  };
++  std::vector<std::pair<std::string, std::string>> entries(std::begin(kCommon),
++                                                           std::end(kCommon));
++  if (platform == "Windows") {
++    entries.insert(entries.end(), std::begin(kWindows), std::end(kWindows));
++  } else if (platform == "macOS") {
++    entries.insert(entries.end(), std::begin(kMac), std::end(kMac));
++  } else {
++    return {};
++  }
++  return base::flat_map<std::string, std::string>(entries.begin(),
++                                                  entries.end());
++}
++
+ base::flat_map<std::string, std::string> ClaimedPlatformLayoutMap(
+     const std::string& platform) {
+   const char* intl_backslash = nullptr;
+@@ -441,8 +486,17 @@
+     // IntlBackslash of "<" and an IntlYen key came from on a Windows persona.
+     // The claimed platform's US layout is served instead.
+     if (const std::optional<std::string>& platform = profile->ua_platform()) {
++      // The application locale follows --fingerprint-locale ("fr-FR", or "fr"
++      // when Chrome resolves the UI locale to its bundle).
++      const std::string app_locale =
++          GetContentClient()->browser()->GetApplicationLocale();
+       base::flat_map<std::string, std::string> claimed =
+-          ClaimedPlatformLayoutMap(*platform);
++          (app_locale == "fr-FR" || app_locale == "fr")
++              ? FrenchLayoutMap(*platform)
++              : ClaimedPlatformLayoutMap(*platform);
++      if (claimed.empty()) {
++        claimed = ClaimedPlatformLayoutMap(*platform);
++      }
+       if (!claimed.empty()) {
+         return claimed;
+       }
