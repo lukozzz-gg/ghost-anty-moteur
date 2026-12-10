@@ -620,6 +620,26 @@
      "weight": 9
     },
     {
+     "evidence": "catalogue-value",
+     "id": "metal-apple-m5-pro",
+     "member": {
+      "label": "Apple M5 Pro",
+      "webgpu_measured_on": "Apple M4 Max"
+     },
+     "note": "AUTHORED, NOT MEASURED, like metal-apple-m4-pro: only MTLDevice.name changes (Apple M5 Pro, announced March 2026); the capability cluster is the measured Apple cluster.",
+     "requires": {
+      "anchor": "macos-metal-apple-850a91233555"
+     },
+     "source": "Apple Mac technical specifications (support.apple.com); MTLDevice.name on Apple silicon is the marketed chip name, confirmed for Apple M4 Max by corpus/anchors/macos-metal-apple-850a91233555.json. Chip is presented only in machine classes Apple shipped it in.",
+     "value": {
+      "gpu": {
+       "unmasked_renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+       "unmasked_vendor": "Google Inc. (Apple)"
+      }
+     },
+     "weight": 9
+    },
+    {
      "evidence": "physical-ground-truth",
      "id": "metal-apple-m4-max",
      "note": "Measured identity strings on anchor macos-metal-apple-850a91233555 (macOS / ANGLE/Metal), Chromium 152.0.7977.83, the release pin.",
@@ -634,6 +654,26 @@
       }
      },
      "weight": 20
+    },
+    {
+     "evidence": "catalogue-value",
+     "id": "metal-apple-m5-max",
+     "note": "AUTHORED, NOT MEASURED, like metal-apple-m4-max: only MTLDevice.name changes (Apple M5 Max, announced March 2026); the capability cluster is the measured Apple cluster.",
+     "requires": {
+      "anchor": "macos-metal-apple-850a91233555"
+     },
+     "source": "corpus/anchors/macos-metal-apple-850a91233555.json#Apple M4 Max",
+     "value": {
+      "gpu": {
+       "unmasked_renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)",
+       "unmasked_vendor": "Google Inc. (Apple)"
+      }
+     },
+     "weight": 20,
+     "member": {
+      "label": "Apple M5 Max",
+      "webgpu_measured_on": "Apple M4 Max"
+     }
     }
    ]
   },
