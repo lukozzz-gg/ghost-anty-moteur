@@ -65,8 +65,8 @@ instead when the application locale is fr-FR (or fr).
      if (const std::optional<std::string>& platform = profile->ua_platform()) {
 +      // The application locale follows --fingerprint-locale ("fr-FR", or "fr"
 +      // when Chrome resolves the UI locale to its bundle).
-+      const std::string app_locale =
-+          GetContentClient()->browser()->GetApplicationLocale();
++      const std::string app_locale(
++          GetContentClient()->browser()->GetApplicationLocale().tag_string());
        base::flat_map<std::string, std::string> claimed =
 -          ClaimedPlatformLayoutMap(*platform);
 +          (app_locale == "fr-FR" || app_locale == "fr")

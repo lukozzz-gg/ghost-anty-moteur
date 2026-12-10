@@ -573,7 +573,7 @@ new file mode 100644
 index 0000000000..093e4f6c36
 --- /dev/null
 +++ b/media/capture/video/apostate_video_capture_device.cc
-@@ -0,0 +1,348 @@
+@@ -0,0 +1,347 @@
 +// Copyright 2026 The Apostate Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -848,8 +848,7 @@ index 0000000000..093e4f6c36
 +  if (!client_) {
 +    return;
 +  }
-+  std::move(callback).Run(RotateAndBlobify(
-+      frame_.data(), static_cast<uint32_t>(frame_.size()), format_, 0));
++  std::move(callback).Run(RotateAndBlobify(frame_.as_span(), format_, 0));
 +}
 +
 +ApostateVideoCaptureDeviceFactory::ApostateVideoCaptureDeviceFactory(
