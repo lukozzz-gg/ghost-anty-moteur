@@ -12,10 +12,10 @@ heap limit follows the profile's memory, clamped to the host, so
 performance.memory agrees with navigator.deviceMemory.
 
 diff --git a/content/browser/devtools/devtools_http_handler.cc b/content/browser/devtools/devtools_http_handler.cc
-index b1a097466d..6b118a2517 100644
+index 4cb4ec6ea2..cb99288ee5 100644
 --- a/content/browser/devtools/devtools_http_handler.cc
 +++ b/content/browser/devtools/devtools_http_handler.cc
-@@ -136,6 +136,65 @@ bool RequestIsSafeToServe(const net::HttpServerRequestInfo& info) {
+@@ -137,6 +137,65 @@ bool RequestIsSafeToServe(const net::HttpServerRequestInfo& info) {
    return url.HostIsIPAddress() || net::IsLocalHostname(url.GetHost());
  }
  
@@ -81,7 +81,7 @@ index b1a097466d..6b118a2517 100644
  // Returns the (incorrectly named, for historical reasons) WebKit version, in
  // the form "major.minor (@chromium_git_revision)".
  std::string GetWebKitVersion() {
-@@ -477,6 +536,16 @@ static std::string_view GetMimeType(std::string_view filename) {
+@@ -482,6 +541,16 @@ static std::string_view GetMimeType(std::string_view filename) {
  
  void ServerWrapper::OnHttpRequest(int connection_id,
                                    const net::HttpServerRequestInfo& info) {
@@ -98,7 +98,7 @@ index b1a097466d..6b118a2517 100644
    if (!RequestIsSafeToServe(info)) {
      Send500(connection_id,
              "Host header is specified and is not an IP address or localhost.");
-@@ -532,6 +601,14 @@ void ServerWrapper::OnHttpRequest(int connection_id,
+@@ -537,6 +606,14 @@ void ServerWrapper::OnHttpRequest(int connection_id,
  void ServerWrapper::OnWebSocketRequest(
      int connection_id,
      const net::HttpServerRequestInfo& request) {
@@ -170,7 +170,7 @@ index 9157a6b020..0d5a353592 100644
    params->array_buffer_allocator = g_array_buffer_allocator;
    params->allow_atomics_wait = true;
 diff --git a/v8/src/inspector/v8-debugger.cc b/v8/src/inspector/v8-debugger.cc
-index 8eef4256..a2c54c02 100644
+index 24ce6b7d8cf..cf414787a79 100644
 --- a/v8/src/inspector/v8-debugger.cc
 +++ b/v8/src/inspector/v8-debugger.cc
 @@ -111,6 +111,11 @@ void V8Debugger::enable() {
@@ -195,7 +195,7 @@ index 8eef4256..a2c54c02 100644
  }
  
  bool V8Debugger::isPausedInContextGroup(int contextGroupId) const {
-@@ -1128,25 +1136,19 @@ void V8Debugger::setMaxCallStackSizeToCapture(V8RuntimeAgentImpl* agent,
+@@ -1155,25 +1163,19 @@ void V8Debugger::setMaxCallStackSizeToCapture(V8RuntimeAgentImpl* agent,
      m_maxCallStackSizeToCaptureMap[agent] = size;
    }
  
@@ -230,7 +230,7 @@ index 8eef4256..a2c54c02 100644
    } else {
      m_maxCallStackSizeToCapture = 0;
      for (auto const& pair : m_maxCallStackSizeToCaptureMap) {
-@@ -1154,9 +1156,39 @@ void V8Debugger::setMaxCallStackSizeToCapture(V8RuntimeAgentImpl* agent,
+@@ -1181,9 +1183,39 @@ void V8Debugger::setMaxCallStackSizeToCapture(V8RuntimeAgentImpl* agent,
          m_maxCallStackSizeToCapture = pair.second;
        }
      }
@@ -272,7 +272,7 @@ index 8eef4256..a2c54c02 100644
  }
  
  void V8Debugger::asyncParentFor(int stackTraceId,
-@@ -1441,9 +1473,26 @@ std::unique_ptr<V8StackTraceImpl> V8Debugger::captureStackTrace(
+@@ -1468,9 +1500,26 @@ std::unique_ptr<V8StackTraceImpl> V8Debugger::captureStackTrace(
    if (fullStack) {
      stackSize = V8StackTraceImpl::kDefaultMaxCallStackSizeToCapture;
    } else {
@@ -301,10 +301,10 @@ index 8eef4256..a2c54c02 100644
            }
          });
 diff --git a/v8/src/inspector/v8-debugger.h b/v8/src/inspector/v8-debugger.h
-index b4a35c96..1f537354 100644
+index 47a3fb7cfd3..8c214fb215b 100644
 --- a/v8/src/inspector/v8-debugger.h
 +++ b/v8/src/inspector/v8-debugger.h
-@@ -232,6 +232,10 @@ class V8Debugger : public v8::debug::DebugDelegate,
+@@ -237,6 +237,10 @@ class V8Debugger : public v8::debug::DebugDelegate,
  
    int currentContextGroupId();
  
@@ -316,11 +316,11 @@ index b4a35c96..1f537354 100644
  
    void quitMessageLoopIfAgentsFinishedInstrumentation();
 diff --git a/v8/src/inspector/value-mirror.cc b/v8/src/inspector/value-mirror.cc
-index e4df20d9..9cdb6e78 100644
+index b9fcf2bc097..256e46d05ce 100644
 --- a/v8/src/inspector/value-mirror.cc
 +++ b/v8/src/inspector/value-mirror.cc
-@@ -326,6 +326,27 @@ bool isBuiltinGetter(v8::Local<v8::Function> function) {
-   return function->ScriptId() == v8::UnboundScript::kNoScriptId;
+@@ -329,6 +329,27 @@ bool isBuiltinGetter(v8::Local<v8::Function> function) {
+   return v8::debug::IsBuiltinOrApiFunction(function);
  }
  
 +// Reads one of an error's description properties without running page code.
@@ -347,7 +347,7 @@ index e4df20d9..9cdb6e78 100644
  v8::MaybeLocal<v8::Value> getErrorProperty(v8::Local<v8::Context> context,
                                             v8::Local<v8::Object> object,
                                             v8::Local<v8::String> name) {
-@@ -337,7 +358,9 @@ v8::MaybeLocal<v8::Value> getErrorProperty(v8::Local<v8::Context> context,
+@@ -340,7 +361,9 @@ v8::MaybeLocal<v8::Value> getErrorProperty(v8::Local<v8::Context> context,
    if (!object->GetOwnPropertyDescriptor(context, name).ToLocal(&descriptor)) {
      return v8::MaybeLocal<v8::Value>();
    }

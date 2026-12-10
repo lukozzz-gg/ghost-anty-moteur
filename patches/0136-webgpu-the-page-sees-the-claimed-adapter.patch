@@ -9,7 +9,7 @@ claimed limits fails with the real device's message, and asking for a
 fallback adapter returns none.
 
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 0aea612fb7..b3a40b38ea 100644
+index 16e3108937..b7e32a7f89 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 @@ -5,6 +5,8 @@
@@ -30,7 +30,7 @@ index 0aea612fb7..b3a40b38ea 100644
  #include "base/strings/string_split.h"
  #include "base/task/bind_post_task.h"
  #include "base/task/single_thread_task_runner.h"
-@@ -142,6 +146,189 @@ WGPUStringView MakeStringView() {
+@@ -143,6 +147,189 @@ WGPUStringView MakeStringView() {
    return {nullptr, 0};
  }
  
@@ -220,7 +220,7 @@ index 0aea612fb7..b3a40b38ea 100644
  // This variable is set to DawnWireServer's parent decoder during execution of
  // HandleCommands. It is cleared to nullptr after. This enables some of the
  // overridden procs to be overridden with a WebGPUDecoderImpl member function.
-@@ -383,6 +570,11 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -385,6 +572,11 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
    WGPUBool AdapterHasFeatureImpl(WGPUAdapter adapter, WGPUFeatureName feature);
    void AdapterGetFeaturesImpl(WGPUAdapter adapter,
                                WGPUSupportedFeatures* features_out);
@@ -232,9 +232,9 @@ index 0aea612fb7..b3a40b38ea 100644
    template <typename CallbackInfo>
    WGPUFuture RequestDeviceImpl(WGPUAdapter adapter,
                                 const WGPUDeviceDescriptor* descriptor,
-@@ -429,6 +621,10 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
- 
-   bool use_blocklist() const;
+@@ -437,6 +629,10 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+     return dawn_instance_->safety_level();
+   }
  
 +  // The claimed device's feature names when the software adapter stands in
 +  // for it and the profile lists any, else null.
@@ -243,7 +243,7 @@ index 0aea612fb7..b3a40b38ea 100644
    bool ClearSharedImageWithSkia(const Mailbox& mailbox);
  
    scoped_refptr<SharedContextState> shared_context_state_;
-@@ -448,6 +644,20 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -454,6 +650,20 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
    bool force_fallback_adapter_ = false;
    bool webgpu_on_vk_gl_interop_ = false;
    bool profile_software_webgpu_ = false;
@@ -264,7 +264,7 @@ index 0aea612fb7..b3a40b38ea 100644
    bool force_webgpu_compat_ = false;
    std::vector<std::string> require_enabled_toggles_;
    std::vector<std::string> require_disabled_toggles_;
-@@ -1225,6 +1435,26 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
+@@ -1228,6 +1438,26 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
      return parent_decoder->AdapterGetFeaturesImpl(
          std::forward<decltype(args)>(args)...);
    };
@@ -291,7 +291,7 @@ index 0aea612fb7..b3a40b38ea 100644
    wire_procs.supportedFeaturesFreeMembers =
        [](WGPUSupportedFeatures supported_features) -> void {
      // We don't need any state so we don't need the parent decoder and can free
-@@ -1389,6 +1619,15 @@ WGPUFuture WebGPUDecoderImpl::RequestAdapterImpl(
+@@ -1390,6 +1620,15 @@ WGPUFuture WebGPUDecoderImpl::RequestAdapterImpl(
      options = &default_options;
    }
  
@@ -307,7 +307,7 @@ index 0aea612fb7..b3a40b38ea 100644
    bool force_fallback_adapter = force_fallback_adapter_;
    if (use_webgpu_adapter_ == WebGPUAdapterName::kSwiftShader) {
      force_fallback_adapter = true;
-@@ -1456,6 +1695,9 @@ WGPUBool WebGPUDecoderImpl::AdapterHasFeatureImpl(WGPUAdapter adapter,
+@@ -1457,6 +1696,9 @@ WGPUBool WebGPUDecoderImpl::AdapterHasFeatureImpl(WGPUAdapter adapter,
    if (!IsFeatureExposed(static_cast<wgpu::FeatureName>(feature))) {
      return false;
    }
@@ -317,7 +317,7 @@ index 0aea612fb7..b3a40b38ea 100644
    wgpu::Adapter adapter_obj(adapter);
    return adapter_obj.HasFeature(static_cast<wgpu::FeatureName>(feature));
  }
-@@ -1463,16 +1705,23 @@ WGPUBool WebGPUDecoderImpl::AdapterHasFeatureImpl(WGPUAdapter adapter,
+@@ -1464,16 +1706,23 @@ WGPUBool WebGPUDecoderImpl::AdapterHasFeatureImpl(WGPUAdapter adapter,
  void WebGPUDecoderImpl::AdapterGetFeaturesImpl(
      WGPUAdapter adapter,
      WGPUSupportedFeatures* features_out) {
@@ -350,7 +350,7 @@ index 0aea612fb7..b3a40b38ea 100644
    }
    const size_t count = exposed_features.size();
    WGPUFeatureName* features = new WGPUFeatureName[count];
-@@ -1484,6 +1733,90 @@ void WebGPUDecoderImpl::AdapterGetFeaturesImpl(
+@@ -1485,6 +1734,90 @@ void WebGPUDecoderImpl::AdapterGetFeaturesImpl(
    features_out->features = features;
  }
  
@@ -441,7 +441,7 @@ index 0aea612fb7..b3a40b38ea 100644
  template <typename CallbackInfo>
  WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
      WGPUAdapter adapter,
-@@ -1534,6 +1867,57 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
+@@ -1535,6 +1868,57 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
      }
    }
  
@@ -499,7 +499,7 @@ index 0aea612fb7..b3a40b38ea 100644
    // We need to request internal usage to be able to do operations with internal
    // SharedImage / interop methods that would need specific usages.
    required_features.push_back(wgpu::FeatureName::DawnInternalUsages);
-@@ -1697,6 +2081,7 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
+@@ -1698,6 +2082,7 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
    // The callback must have been called synchronously. We could allow async
    // here, but it would require careful handling of the decoder lifetime.
    CHECK(called);
@@ -507,8 +507,8 @@ index 0aea612fb7..b3a40b38ea 100644
    return f;
  }
  
-@@ -1707,6 +2092,16 @@ bool WebGPUDecoderImpl::use_blocklist() const {
-       safety_level_ == webgpu::SafetyLevel::kUnsafe ||
+@@ -1708,6 +2093,16 @@ bool WebGPUDecoderImpl::use_blocklist() const {
+       safety_level() == webgpu::SafetyLevel::kUnsafe ||
        std::ranges::contains(require_disabled_toggles_, "adapter_blocklist"));
  }
 +

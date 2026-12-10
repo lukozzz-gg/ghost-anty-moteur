@@ -10,6 +10,134 @@ only from the browser's own directory, never from the system. Adapter
 identity, limits and validation stay as SwiftShader reports them, and
 other profiles and contexts keep the upstream behavior.
 
+diff --git a/third_party/dawn/include/dawn/native/DawnNative.h b/third_party/dawn/include/dawn/native/DawnNative.h
+index 1c4ac19bad..1b1c429557 100644
+--- a/third_party/dawn/include/dawn/native/DawnNative.h
++++ b/third_party/dawn/include/dawn/native/DawnNative.h
+@@ -127,6 +127,10 @@ struct DAWN_NATIVE_EXPORT DawnInstanceDescriptor : wgpu::ChainedStruct {
+ 
+     BackendValidationLevel backendValidationLevel = BackendValidationLevel::Disabled;
+     bool beginCaptureOnStartup = false;
++    // Native-only provider restriction. Requires one absolute POSIX directory
++    // in additionalRuntimeSearchPaths; no module/system fallback is appended.
++    // This does not enable unsafe APIs or change adapter features/limits.
++    bool onlyUseSwiftShader = false;
+ 
+     WGPULoggingCallbackInfo loggingCallbackInfo = WGPU_LOGGING_CALLBACK_INFO_INIT;
+ 
+diff --git a/third_party/dawn/src/dawn/native/DawnNative.cpp b/third_party/dawn/src/dawn/native/DawnNative.cpp
+index 358cdfa638..85eb712716 100644
+--- a/third_party/dawn/src/dawn/native/DawnNative.cpp
++++ b/third_party/dawn/src/dawn/native/DawnNative.cpp
+@@ -144,7 +144,8 @@ bool DawnInstanceDescriptor::operator==(const DawnInstanceDescriptor& rhs) const
+            additionalRuntimeSearchPaths.size() == rhs.additionalRuntimeSearchPaths.size() &&
+            additionalRuntimeSearchPaths.data() == rhs.additionalRuntimeSearchPaths.data() &&
+            platform == rhs.platform && backendValidationLevel == rhs.backendValidationLevel &&
+-           beginCaptureOnStartup == rhs.beginCaptureOnStartup;
++           beginCaptureOnStartup == rhs.beginCaptureOnStartup &&
++           onlyUseSwiftShader == rhs.onlyUseSwiftShader;
+ }
+ 
+ // Instance
+diff --git a/third_party/dawn/src/dawn/native/Instance.cpp b/third_party/dawn/src/dawn/native/Instance.cpp
+index 60233e9c92..7561c90181 100644
+--- a/third_party/dawn/src/dawn/native/Instance.cpp
++++ b/third_party/dawn/src/dawn/native/Instance.cpp
+@@ -323,6 +323,7 @@ MaybeError InstanceBase::Initialize(const UnpackedPtr<InstanceDescriptor>& descr
+ 
+         mBackendValidationLevel = dawnDesc->backendValidationLevel;
+         mBeginCaptureOnStartup = dawnDesc->beginCaptureOnStartup;
++        mOnlyUseSwiftShader = dawnDesc->onlyUseSwiftShader;
+ 
+         mLoggingCallbackInfo = dawnDesc->loggingCallbackInfo;
+     }
+@@ -330,15 +331,17 @@ MaybeError InstanceBase::Initialize(const UnpackedPtr<InstanceDescriptor>& descr
+         mLoggingCallbackInfo = kDefaultLoggingCallbackInfo;
+     }
+ 
+-    // Default paths to search are next to the shared library, next to the executable, and
+-    // no path (just libvulkan.so).
+-    if (auto p = GetModuleDirectory()) {
+-        mRuntimeSearchPaths.push_back(std::move(*p));
+-    }
+-    if (auto p = GetExecutableDirectory()) {
+-        mRuntimeSearchPaths.push_back(std::move(*p));
++    // The restricted provider uses only the caller's trusted directory.
++    // Ordinary instances retain the complete upstream search policy.
++    if (!mOnlyUseSwiftShader) {
++        if (auto p = GetModuleDirectory()) {
++            mRuntimeSearchPaths.push_back(std::move(*p));
++        }
++        if (auto p = GetExecutableDirectory()) {
++            mRuntimeSearchPaths.push_back(std::move(*p));
++        }
++        mRuntimeSearchPaths.push_back("");
+     }
+-    mRuntimeSearchPaths.push_back("");
+ 
+     mInstanceFeatures = {descriptor->requiredFeatures.begin(), descriptor->requiredFeatures.end()};
+ 
+@@ -542,7 +545,23 @@ std::vector<Ref<PhysicalDeviceBase>> InstanceBase::EnumeratePhysicalDevices(
+     DAWN_CHECK(options);
+ 
+     BackendsBitset backendsToFind;
+-    if (options.Has<RequestAdapterWebGPUBackendOptions>()) {
++    if (mOnlyUseSwiftShader) {
++        // Fail before loading any backend when provenance is incomplete. Keep
++        // the instance valid so callers receive normal adapter unavailability.
++        if (mRuntimeSearchPaths.size() != 1 || mRuntimeSearchPaths.front().empty() ||
++            mRuntimeSearchPaths.front().front() != '/' ||
++            mRuntimeSearchPaths.front().back() != '/') {
++            ConsumedErrorAndWarnOnce(DAWN_VALIDATION_ERROR(
++                "SwiftShader-only discovery requires one absolute directory."));
++            return {};
++        }
++        if (options.Has<RequestAdapterWebGPUBackendOptions>() ||
++            (options->backendType != wgpu::BackendType::Undefined &&
++             options->backendType != wgpu::BackendType::Vulkan)) {
++            return {};
++        }
++        backendsToFind.set(wgpu::BackendType::Vulkan);
++    } else if (options.Has<RequestAdapterWebGPUBackendOptions>()) {
+         // User is selecting WebGPU-on-WebGPU. Ignore the backendType, it will
+         // be passed through to the inner WebGPU implementation.
+         backendsToFind.set(wgpu::BackendType::WebGPU);
+diff --git a/third_party/dawn/src/dawn/native/Instance.h b/third_party/dawn/src/dawn/native/Instance.h
+index 7d5e1972c6..6d13410e32 100644
+--- a/third_party/dawn/src/dawn/native/Instance.h
++++ b/third_party/dawn/src/dawn/native/Instance.h
+@@ -158,6 +158,7 @@ class InstanceBase final : public ErrorSink, public RefCounted {
+     bool HasFeature(wgpu::WGSLLanguageFeatureName feature) const;
+ 
+     const std::vector<std::string>& GetRuntimeSearchPaths() const;
++    bool IsSwiftShaderOnly() const { return mOnlyUseSwiftShader; }
+ 
+     const Ref<CallbackTaskManager>& GetCallbackTaskManager() const;
+     EventManager* GetEventManager();
+@@ -215,6 +216,7 @@ class InstanceBase final : public ErrorSink, public RefCounted {
+     absl::flat_hash_set<std::string> mWarningMessages;
+ 
+     std::vector<std::string> mRuntimeSearchPaths;
++    bool mOnlyUseSwiftShader = false;
+ 
+     bool mBeginCaptureOnStartup = false;
+     BackendValidationLevel mBackendValidationLevel = BackendValidationLevel::Disabled;
+diff --git a/third_party/dawn/src/dawn/native/vulkan/BackendVk.cpp b/third_party/dawn/src/dawn/native/vulkan/BackendVk.cpp
+index f55dc878f5..69e5015277 100644
+--- a/third_party/dawn/src/dawn/native/vulkan/BackendVk.cpp
++++ b/third_party/dawn/src/dawn/native/vulkan/BackendVk.cpp
+@@ -541,6 +541,11 @@ std::vector<Ref<PhysicalDeviceBase>> Backend::DiscoverPhysicalDevices(
+     };
+ 
+     for (ICD icd : kICDs) {
++        // Unlike forceFallbackAdapter alone, this cannot open a system ICD
++        // after software initialization fails or Core is unavailable.
++        if (instance->IsSwiftShaderOnly() && icd != ICD::SwiftShader) {
++            continue;
++        }
+ #if DAWN_PLATFORM_IS(MACOS)
+         // On Mac, we don't expect non-Swiftshader Vulkan to be available.
+         if (icd == ICD::None) {
 diff --git a/gpu/apostate_dawn_software_check.cc b/gpu/apostate_dawn_software_check.cc
 index 2369257389..b546ca64ea 100644
 --- a/gpu/apostate_dawn_software_check.cc
@@ -23,10 +151,10 @@ index 2369257389..b546ca64ea 100644
    native_desc.SetLoggingCallback([](wgpu::LoggingType, wgpu::StringView message, State* state) {
      std::lock_guard<std::mutex> lock(state->mutex);
 diff --git a/gpu/command_buffer/service/BUILD.gn b/gpu/command_buffer/service/BUILD.gn
-index 33edf27467..59836e347a 100644
+index 914181b466..d8d9c0f6f4 100644
 --- a/gpu/command_buffer/service/BUILD.gn
 +++ b/gpu/command_buffer/service/BUILD.gn
-@@ -348,6 +348,7 @@ target(link_target_type, "gles2_sources") {
+@@ -347,6 +347,7 @@ target(link_target_type, "gles2_sources") {
        "shared_image/dawn_image_backing.h",
        "shared_image/dawn_image_backing_factory.cc",
        "shared_image/dawn_image_backing_factory.h",
@@ -34,6 +162,46 @@ index 33edf27467..59836e347a 100644
        "webgpu_decoder_impl.cc",
        "webgpu_decoder_impl.h",
      ]
+diff --git a/gpu/command_buffer/service/dawn_instance.cc b/gpu/command_buffer/service/dawn_instance.cc
+index 6595d926c2..9cec3e7c7d 100644
+--- a/gpu/command_buffer/service/dawn_instance.cc
++++ b/gpu/command_buffer/service/dawn_instance.cc
+@@ -56,13 +56,16 @@ DawnInstance::~DawnInstance() {
+ 
+ // static
+ scoped_refptr<DawnInstance> DawnInstance::CreateForWebGPU(
+-    const GpuPreferences& gpu_preferences) {
++    const GpuPreferences& gpu_preferences,
++    bool only_use_swiftshader) {
++  dawn::native::DawnInstanceDescriptor provider_descriptor;
++  provider_descriptor.onlyUseSwiftShader = only_use_swiftshader;
+   return Create(std::make_unique<DawnPlatform>(
+                     /*progress_reporter=*/nullptr,
+                     /*uma_prefix=*/"GPU.WebGPU.",
+                     /*record_cache_count_uma=*/false),
+                 gpu_preferences, GetWebGPUSafetyLevel(gpu_preferences),
+-                /*dawn_instance_descriptor=*/nullptr);
++                only_use_swiftshader ? &provider_descriptor : nullptr);
+ }
+ 
+ // static
+diff --git a/gpu/command_buffer/service/dawn_instance.h b/gpu/command_buffer/service/dawn_instance.h
+index 637effab2c..a276942242 100644
+--- a/gpu/command_buffer/service/dawn_instance.h
++++ b/gpu/command_buffer/service/dawn_instance.h
+@@ -41,8 +41,11 @@ class DawnInstance : public dawn::native::Instance,
+  public:
+   // Creates a DawnInstance configured for servicing WebGPU contexts. The
+   // safety level is derived from `gpu_preferences`.
++  // `only_use_swiftshader` : Apostate, a persona served by software WebGPU on
++  // a host with no usable GPU sees SwiftShader alone (profile admission).
+   static scoped_refptr<DawnInstance> CreateForWebGPU(
+-      const GpuPreferences& gpu_preferences);
++      const GpuPreferences& gpu_preferences,
++      bool only_use_swiftshader = false);
+ 
+   // Creates a DawnInstance configured for Graphite. Since access to this
+   // instance doesn't leave the GPU process, unsafe APIs are always allowed.
 diff --git a/gpu/command_buffer/service/profile_software_webgpu_policy.h b/gpu/command_buffer/service/profile_software_webgpu_policy.h
 new file mode 100644
 index 0000000000..9c31d8adf9
@@ -84,7 +252,7 @@ index 0000000000..9c31d8adf9
 +}  // namespace gpu::webgpu
 +#endif  // GPU_COMMAND_BUFFER_SERVICE_PROFILE_SOFTWARE_WEBGPU_POLICY_H_
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index aac28018fd..42d1c80b61 100644
+index 6d94a4f2e4..e90f8319e2 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 @@ -11,6 +11,7 @@
@@ -111,7 +279,7 @@ index aac28018fd..42d1c80b61 100644
  #include "ui/gl/gl_surface_egl.h"
  
  #if BUILDFLAG(IS_WIN)
-@@ -442,6 +445,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -448,6 +451,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
        WebGPUPowerPreference::kNone;
    bool force_fallback_adapter_ = false;
    bool webgpu_on_vk_gl_interop_ = false;
@@ -119,28 +287,17 @@ index aac28018fd..42d1c80b61 100644
    bool force_webgpu_compat_ = false;
    std::vector<std::string> require_enabled_toggles_;
    std::vector<std::string> require_disabled_toggles_;
-@@ -1146,9 +1150,6 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
-   if (gpu_preferences.enable_unsafe_webgpu) {
-     safety_level_ = webgpu::SafetyLevel::kUnsafe;
-   }
--  dawn_instance_ = DawnInstance::Create(dawn_platform_.get(), gpu_preferences,
--                                        safety_level_);
--
-   use_webgpu_adapter_ = gpu_preferences.use_webgpu_adapter;
-   use_webgpu_power_preference_ = gpu_preferences.use_webgpu_power_preference;
-   // TODO(crbug.com/500918256): Move VulkanContextProvider creation earlier
-@@ -1180,6 +1181,30 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
+@@ -1179,6 +1183,31 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
    tiered_adapter_limits_ = !std::ranges::contains(require_disabled_toggles_,
                                                    "tiered_adapter_limits");
  
-+  dawn::native::DawnInstanceDescriptor provider_descriptor;
 +#if BUILDFLAG(IS_LINUX)
 +  if (const auto* profile = base::apostate::Profile::Get(); profile && profile->ua_platform()) {
 +    profile_software_webgpu_ = CanUseProfileSoftwareWebGPU({
 +        .platform = *profile->ua_platform(),
 +        .angle_is_swiftshader = gl::GetANGLEImplementation() == gl::ANGLEImplementation::kSwiftShader,
 +        .shared_context_is_gl = shared_context_state_ && shared_context_state_->GrContextIsGL(),
-+        .safe = safety_level_ == SafetyLevel::kSafe,
++        .safe = safety_level() == SafetyLevel::kSafe,
 +        .has_dawn_overrides = !require_enabled_toggles_.empty() ||
 +                              !require_disabled_toggles_.empty() || !runtime_unsafe_features_.empty(),
 +        .force_compat = force_webgpu_compat_,
@@ -148,19 +305,21 @@ index aac28018fd..42d1c80b61 100644
 +    });
 +  }
 +#endif
-+  provider_descriptor.onlyUseSwiftShader = profile_software_webgpu_;
 +  if (profile_software_webgpu_) {
 +    // Real CPU devices use the existing checked shared-image staging path.
 +    // This changes selection/admission only, never identity or limits.
 +    use_webgpu_adapter_ = WebGPUAdapterName::kSwiftShader;
++    // Chromium 159 hands the decoder an instance that discovers every
++    // adapter; this persona's instance sees SwiftShader alone, at the same
++    // safety level (derived from the same preferences).
++    dawn_instance_ = DawnInstance::CreateForWebGPU(gpu_preferences,
++                                                   /*only_use_swiftshader=*/true);
 +  }
-+  dawn_instance_ = DawnInstance::Create(dawn_platform_.get(), gpu_preferences,
-+                                      safety_level_, &provider_descriptor);
 +
    DawnProcTable wire_procs = dawn::native::GetProcs();
    wire_procs.createInstance =
        [](const WGPUInstanceDescriptor*) -> WGPUInstance { NOTREACHED(); };
-@@ -1837,7 +1862,9 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1820,7 +1849,9 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      wgpu::AdapterInfo adapter_info = {};
      adapter.GetInfo(&adapter_info);
  
@@ -308,131 +467,3 @@ index 37802c6129..5edb56f853 100644
 +#endif  // BUILDFLAG(IS_LINUX)
 +
  }  // namespace gpu
-diff --git a/third_party/dawn/include/dawn/native/DawnNative.h b/third_party/dawn/include/dawn/native/DawnNative.h
-index 55fa50a53..077f21c9b 100644
---- a/third_party/dawn/include/dawn/native/DawnNative.h
-+++ b/third_party/dawn/include/dawn/native/DawnNative.h
-@@ -127,6 +127,10 @@ struct DAWN_NATIVE_EXPORT DawnInstanceDescriptor : wgpu::ChainedStruct {
- 
-     BackendValidationLevel backendValidationLevel = BackendValidationLevel::Disabled;
-     bool beginCaptureOnStartup = false;
-+    // Native-only provider restriction. Requires one absolute POSIX directory
-+    // in additionalRuntimeSearchPaths; no module/system fallback is appended.
-+    // This does not enable unsafe APIs or change adapter features/limits.
-+    bool onlyUseSwiftShader = false;
- 
-     WGPULoggingCallbackInfo loggingCallbackInfo = WGPU_LOGGING_CALLBACK_INFO_INIT;
- 
-diff --git a/third_party/dawn/src/dawn/native/DawnNative.cpp b/third_party/dawn/src/dawn/native/DawnNative.cpp
-index 1785b73b7..cbbc35f09 100644
---- a/third_party/dawn/src/dawn/native/DawnNative.cpp
-+++ b/third_party/dawn/src/dawn/native/DawnNative.cpp
-@@ -138,7 +138,8 @@ bool DawnInstanceDescriptor::operator==(const DawnInstanceDescriptor& rhs) const
-            additionalRuntimeSearchPaths.size() == rhs.additionalRuntimeSearchPaths.size() &&
-            additionalRuntimeSearchPaths.data() == rhs.additionalRuntimeSearchPaths.data() &&
-            platform == rhs.platform && backendValidationLevel == rhs.backendValidationLevel &&
--           beginCaptureOnStartup == rhs.beginCaptureOnStartup;
-+           beginCaptureOnStartup == rhs.beginCaptureOnStartup &&
-+           onlyUseSwiftShader == rhs.onlyUseSwiftShader;
- }
- 
- // Instance
-diff --git a/third_party/dawn/src/dawn/native/Instance.cpp b/third_party/dawn/src/dawn/native/Instance.cpp
-index 60233e9c9..7561c9018 100644
---- a/third_party/dawn/src/dawn/native/Instance.cpp
-+++ b/third_party/dawn/src/dawn/native/Instance.cpp
-@@ -323,6 +323,7 @@ MaybeError InstanceBase::Initialize(const UnpackedPtr<InstanceDescriptor>& descr
- 
-         mBackendValidationLevel = dawnDesc->backendValidationLevel;
-         mBeginCaptureOnStartup = dawnDesc->beginCaptureOnStartup;
-+        mOnlyUseSwiftShader = dawnDesc->onlyUseSwiftShader;
- 
-         mLoggingCallbackInfo = dawnDesc->loggingCallbackInfo;
-     }
-@@ -330,15 +331,17 @@ MaybeError InstanceBase::Initialize(const UnpackedPtr<InstanceDescriptor>& descr
-         mLoggingCallbackInfo = kDefaultLoggingCallbackInfo;
-     }
- 
--    // Default paths to search are next to the shared library, next to the executable, and
--    // no path (just libvulkan.so).
--    if (auto p = GetModuleDirectory()) {
--        mRuntimeSearchPaths.push_back(std::move(*p));
--    }
--    if (auto p = GetExecutableDirectory()) {
--        mRuntimeSearchPaths.push_back(std::move(*p));
-+    // The restricted provider uses only the caller's trusted directory.
-+    // Ordinary instances retain the complete upstream search policy.
-+    if (!mOnlyUseSwiftShader) {
-+        if (auto p = GetModuleDirectory()) {
-+            mRuntimeSearchPaths.push_back(std::move(*p));
-+        }
-+        if (auto p = GetExecutableDirectory()) {
-+            mRuntimeSearchPaths.push_back(std::move(*p));
-+        }
-+        mRuntimeSearchPaths.push_back("");
-     }
--    mRuntimeSearchPaths.push_back("");
- 
-     mInstanceFeatures = {descriptor->requiredFeatures.begin(), descriptor->requiredFeatures.end()};
- 
-@@ -542,7 +545,23 @@ std::vector<Ref<PhysicalDeviceBase>> InstanceBase::EnumeratePhysicalDevices(
-     DAWN_CHECK(options);
- 
-     BackendsBitset backendsToFind;
--    if (options.Has<RequestAdapterWebGPUBackendOptions>()) {
-+    if (mOnlyUseSwiftShader) {
-+        // Fail before loading any backend when provenance is incomplete. Keep
-+        // the instance valid so callers receive normal adapter unavailability.
-+        if (mRuntimeSearchPaths.size() != 1 || mRuntimeSearchPaths.front().empty() ||
-+            mRuntimeSearchPaths.front().front() != '/' ||
-+            mRuntimeSearchPaths.front().back() != '/') {
-+            ConsumedErrorAndWarnOnce(DAWN_VALIDATION_ERROR(
-+                "SwiftShader-only discovery requires one absolute directory."));
-+            return {};
-+        }
-+        if (options.Has<RequestAdapterWebGPUBackendOptions>() ||
-+            (options->backendType != wgpu::BackendType::Undefined &&
-+             options->backendType != wgpu::BackendType::Vulkan)) {
-+            return {};
-+        }
-+        backendsToFind.set(wgpu::BackendType::Vulkan);
-+    } else if (options.Has<RequestAdapterWebGPUBackendOptions>()) {
-         // User is selecting WebGPU-on-WebGPU. Ignore the backendType, it will
-         // be passed through to the inner WebGPU implementation.
-         backendsToFind.set(wgpu::BackendType::WebGPU);
-diff --git a/third_party/dawn/src/dawn/native/Instance.h b/third_party/dawn/src/dawn/native/Instance.h
-index 7d5e1972c..6d13410e3 100644
---- a/third_party/dawn/src/dawn/native/Instance.h
-+++ b/third_party/dawn/src/dawn/native/Instance.h
-@@ -158,6 +158,7 @@ class InstanceBase final : public ErrorSink, public RefCounted {
-     bool HasFeature(wgpu::WGSLLanguageFeatureName feature) const;
- 
-     const std::vector<std::string>& GetRuntimeSearchPaths() const;
-+    bool IsSwiftShaderOnly() const { return mOnlyUseSwiftShader; }
- 
-     const Ref<CallbackTaskManager>& GetCallbackTaskManager() const;
-     EventManager* GetEventManager();
-@@ -215,6 +216,7 @@ class InstanceBase final : public ErrorSink, public RefCounted {
-     absl::flat_hash_set<std::string> mWarningMessages;
- 
-     std::vector<std::string> mRuntimeSearchPaths;
-+    bool mOnlyUseSwiftShader = false;
- 
-     bool mBeginCaptureOnStartup = false;
-     BackendValidationLevel mBackendValidationLevel = BackendValidationLevel::Disabled;
-diff --git a/third_party/dawn/src/dawn/native/vulkan/BackendVk.cpp b/third_party/dawn/src/dawn/native/vulkan/BackendVk.cpp
-index f55dc878f..69e501527 100644
---- a/third_party/dawn/src/dawn/native/vulkan/BackendVk.cpp
-+++ b/third_party/dawn/src/dawn/native/vulkan/BackendVk.cpp
-@@ -541,6 +541,11 @@ std::vector<Ref<PhysicalDeviceBase>> Backend::DiscoverPhysicalDevices(
-     };
- 
-     for (ICD icd : kICDs) {
-+        // Unlike forceFallbackAdapter alone, this cannot open a system ICD
-+        // after software initialization fails or Core is unavailable.
-+        if (instance->IsSwiftShaderOnly() && icd != ICD::SwiftShader) {
-+            continue;
-+        }
- #if DAWN_PLATFORM_IS(MACOS)
-         // On Mac, we don't expect non-Swiftshader Vulkan to be available.
-         if (icd == ICD::None) {

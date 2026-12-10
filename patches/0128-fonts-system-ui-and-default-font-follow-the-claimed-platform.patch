@@ -10,10 +10,10 @@ profile keeps the build's own system-ui, because macOS resolves it to a
 face no family name reaches.
 
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index c3dd5839f3..aac7c33cfd 100644
+index 0321fcb784..ad960d7917 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -4806,6 +4806,18 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
+@@ -4831,6 +4831,18 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
          map = &web_prefs->math_font_family_map;
        (*map)[blink::web_pref::kCommonScript] = base::UTF8ToUTF16(family);
      }
@@ -33,7 +33,7 @@ index c3dd5839f3..aac7c33cfd 100644
  
    web_prefs->default_font_size =
 diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
-index 1ec9e749e7..c9fa6a180c 100644
+index e57c1725e8..573148e418 100644
 --- a/third_party/blink/renderer/platform/fonts/font_cache.cc
 +++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
 @@ -71,6 +71,7 @@
@@ -81,7 +81,7 @@ index 1ec9e749e7..c9fa6a180c 100644
    TRACE_EVENT0("fonts", "FontCache::GetFontPlatformData");
  
 -#if !BUILDFLAG(IS_MAC)
-   if (creation_params.CreationType() == kCreateFontByFamily &&
+   if (creation_params.CreationType() == FontFaceCreationType::kFamily &&
        creation_params.Family() == font_family_names::kSystemUi) {
 +    if (const AtomicString& family = PersonaSystemUiFamily(); !family.empty()) {
 +      return GetFontPlatformData(font_description,

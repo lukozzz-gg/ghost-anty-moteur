@@ -120,7 +120,7 @@ index a4ef2af8bb..0dccb32222 100644
    std::vector<SpeechVoice> speech_voices_;
    std::optional<std::string> timezone_;
 diff --git a/content/browser/font_access/font_enumeration_cache.cc b/content/browser/font_access/font_enumeration_cache.cc
-index 42fd2febe9..ae3f52fbb5 100644
+index 4a8cc7caec..32d1874d6e 100644
 --- a/content/browser/font_access/font_enumeration_cache.cc
 +++ b/content/browser/font_access/font_enumeration_cache.cc
 @@ -10,6 +10,7 @@
@@ -128,10 +128,10 @@ index 42fd2febe9..ae3f52fbb5 100644
  #include <utility>
  
 +#include "base/apostate/profile.h"
+ #include "base/i18n/icubridge/default_icu_locale.h"
+ #include "base/i18n/language_tag.h"
  #include "base/i18n/rtl.h"
- #include "base/memory/read_only_shared_memory_region.h"
- #include "base/memory/scoped_refptr.h"
-@@ -84,6 +85,27 @@ void FontEnumerationCache::BuildEnumerationCache(
+@@ -87,6 +88,27 @@ void FontEnumerationCache::BuildEnumerationCache(
      return;
    }
  
@@ -160,7 +160,7 @@ index 42fd2febe9..ae3f52fbb5 100644
    // of ASCII. See:
    // https://docs.microsoft.com/en-us/typography/opentype/spec/name This is why
 diff --git a/third_party/blink/renderer/core/css/css_font_selector_base.cc b/third_party/blink/renderer/core/css/css_font_selector_base.cc
-index 65b35128ff..d6d2e1c7ac 100644
+index a3a4a03a4d..1aaf1d63cb 100644
 --- a/third_party/blink/renderer/core/css/css_font_selector_base.cc
 +++ b/third_party/blink/renderer/core/css/css_font_selector_base.cc
 @@ -4,6 +4,7 @@
@@ -171,7 +171,7 @@ index 65b35128ff..d6d2e1c7ac 100644
  #include "build/build_config.h"
  #include "third_party/blink/renderer/core/css/css_segmented_font_face.h"
  #include "third_party/blink/renderer/core/frame/web_feature.h"
-@@ -26,6 +27,23 @@ AtomicString CSSFontSelectorBase::FamilyNameFromSettings(
+@@ -25,6 +26,23 @@ AtomicString CSSFontSelectorBase::FamilyNameFromSettings(
  bool CSSFontSelectorBase::IsPlatformFamilyMatchAvailable(
      const FontDescription& font_description,
      const FontFamily& passed_family) {
@@ -196,7 +196,7 @@ index 65b35128ff..d6d2e1c7ac 100644
    if (family.empty()) {
      family = passed_family.FamilyName();
 diff --git a/third_party/blink/renderer/core/css/local_font_face_source.cc b/third_party/blink/renderer/core/css/local_font_face_source.cc
-index ab4e6a9bed..f6d8125dd1 100644
+index 5cb31e23f7..e6452b4804 100644
 --- a/third_party/blink/renderer/core/css/local_font_face_source.cc
 +++ b/third_party/blink/renderer/core/css/local_font_face_source.cc
 @@ -4,6 +4,9 @@
@@ -286,7 +286,7 @@ index ab4e6a9bed..f6d8125dd1 100644
  
    // From the SkTypeface, here we're reusing the FontCustomPlatformData code
 diff --git a/third_party/blink/renderer/platform/fonts/font_fallback_list.cc b/third_party/blink/renderer/platform/fonts/font_fallback_list.cc
-index a35f4d61b2..af894f2bbd 100644
+index 0c7b5481b3..f358715f37 100644
 --- a/third_party/blink/renderer/platform/fonts/font_fallback_list.cc
 +++ b/third_party/blink/renderer/platform/fonts/font_fallback_list.cc
 @@ -28,6 +28,7 @@
@@ -297,7 +297,7 @@ index a35f4d61b2..af894f2bbd 100644
  #include "base/timer/elapsed_timer.h"
  #include "third_party/blink/renderer/platform/font_family_names.h"
  #include "third_party/blink/renderer/platform/fonts/alternate_font_family.h"
-@@ -45,6 +46,35 @@
+@@ -44,6 +45,35 @@
  
  namespace blink {
  
@@ -333,7 +333,7 @@ index a35f4d61b2..af894f2bbd 100644
  FontFallbackList::FontFallbackList(FontSelector* font_selector)
      : font_selector_(font_selector) {}
  
-@@ -154,9 +184,15 @@ const FontData* FontFallbackList::GetFontData(
+@@ -152,9 +182,15 @@ const FontData* FontFallbackList::GetFontData(
  
    for (; curr_family; curr_family = curr_family->Next()) {
      family_index_++;
@@ -350,7 +350,7 @@ index a35f4d61b2..af894f2bbd 100644
          if (auto* result = FontCache::Get().GetFontData(
                  font_description, curr_family->FamilyName())) {
            return result;
-@@ -165,10 +201,14 @@ const FontData* FontFallbackList::GetFontData(
+@@ -163,10 +199,14 @@ const FontData* FontFallbackList::GetFontData(
        continue;
      }
  

@@ -9,66 +9,8 @@ and the driver value. Vendor and architecture strings come from the
 profile verbatim, and subgroup sizes take the minimum with a
 power-of-two check so a bad profile value cannot trip Dawn's validation.
 
-diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 42d1c80b61..9d7ec4cb12 100644
---- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
-+++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-@@ -6,8 +6,10 @@
- 
- #include <algorithm>
- #include <array>
-+#include <map>
- #include <memory>
- #include <optional>
-+#include <set>
- #include <string_view>
- #include <vector>
- 
-@@ -1705,6 +1707,24 @@ bool WebGPUDecoderImpl::use_blocklist() const {
-       safety_level_ == webgpu::SafetyLevel::kUnsafe ||
-       std::ranges::contains(require_disabled_toggles_, "adapter_blocklist"));
- }
-+// Intersect the enumerated adapter with the claimed device before the page
-+// can read it. An empty feature set means the profile carries no webgpu
-+// section and the adapter is left exactly as the backend built it.
-+void ApplyProfileWebGPUAdapterCaps(dawn::native::Adapter& adapter) {
-+  const auto* profile = base::apostate::Profile::Get();
-+  if (!profile || profile->webgpu_features().empty()) {
-+    return;
-+  }
-+  dawn::native::Adapter::ProfileAdapterCaps caps;
-+  caps.features = profile->webgpu_features();
-+  caps.vendor = profile->webgpu_vendor();
-+  caps.architecture = profile->webgpu_architecture();
-+  caps.subgroup_min_size = profile->webgpu_subgroup_min();
-+  caps.subgroup_max_size = profile->webgpu_subgroup_max();
-+  caps.limits = profile->webgpu_limits();
-+  adapter.ApplyProfileAdapterCaps(caps);
-+}
-+
- 
- wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
-     wgpu::PowerPreference power_preference,
-@@ -1956,6 +1976,8 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
-         continue;
-       }
- 
-+
-+      ApplyProfileWebGPUAdapterCaps(native_adapter);
-       return wgpu::Adapter(native_adapter.Get());
-     }
-   }
-@@ -1975,6 +1997,8 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
-       continue;
-     }
- 
-+
-+    ApplyProfileWebGPUAdapterCaps(native_adapter);
-     return wgpu::Adapter(native_adapter.Get());
-   }
- 
 diff --git a/third_party/dawn/include/dawn/native/DawnNative.h b/third_party/dawn/include/dawn/native/DawnNative.h
-index 077f21c9b..d6fbe7b20 100644
+index 1b1c429557..c03766b847 100644
 --- a/third_party/dawn/include/dawn/native/DawnNative.h
 +++ b/third_party/dawn/include/dawn/native/DawnNative.h
 @@ -31,6 +31,9 @@
@@ -106,7 +48,7 @@ index 077f21c9b..d6fbe7b20 100644
      // to implement the swapchain and interop APIs in Chromium.
      bool SupportsExternalImages() const;
 diff --git a/third_party/dawn/src/dawn/native/Adapter.cpp b/third_party/dawn/src/dawn/native/Adapter.cpp
-index 62ddd8c71..ec4ed4e87 100644
+index 4617ad756e..4781faf86c 100644
 --- a/third_party/dawn/src/dawn/native/Adapter.cpp
 +++ b/third_party/dawn/src/dawn/native/Adapter.cpp
 @@ -28,6 +28,7 @@
@@ -249,9 +191,9 @@ index 62ddd8c71..ec4ed4e87 100644
  AdapterBase::~AdapterBase() = default;
  
  void AdapterBase::SetUseTieredLimits(bool useTieredLimits) {
-@@ -104,6 +216,11 @@ void AdapterBase::UpdateLimits() {
-     if (mUseTieredLimits) {
-         ApplyLimitTiers(&mLimits);
+@@ -109,6 +221,11 @@ void AdapterBase::UpdateLimits() {
+     if (mTogglesState.IsEnabled(Toggle::GLLimitTextureImageUnitsTo13)) {
+         LimitGLTextureImageUnits(&mLimits);
      }
 +
 +    // Limits claimed by the profile were intersected at selection time, but
@@ -261,7 +203,7 @@ index 62ddd8c71..ec4ed4e87 100644
  }
  
  const CombinedLimits& AdapterBase::GetLimits() const {
-@@ -136,8 +253,11 @@ wgpu::Status AdapterBase::APIGetInfo(AdapterInfo* info) const {
+@@ -141,8 +258,11 @@ wgpu::Status AdapterBase::APIGetInfo(AdapterInfo* info) const {
          return {copy.data(), copy.size()};
      };
  
@@ -275,7 +217,7 @@ index 62ddd8c71..ec4ed4e87 100644
      info->device = AllocateStringView(mPhysicalDevice->GetName());
      info->description = AllocateStringView(mPhysicalDevice->GetDriverDescription());
      info->backendType = mPhysicalDevice->GetBackendType();
-@@ -146,6 +266,18 @@ wgpu::Status AdapterBase::APIGetInfo(AdapterInfo* info) const {
+@@ -151,6 +271,18 @@ wgpu::Status AdapterBase::APIGetInfo(AdapterInfo* info) const {
      info->deviceID = mPhysicalDevice->GetDeviceId();
      info->subgroupMinSize = mPhysicalDevice->GetSubgroupMinSize();
      info->subgroupMaxSize = mPhysicalDevice->GetSubgroupMaxSize();
@@ -295,7 +237,7 @@ index 62ddd8c71..ec4ed4e87 100644
      if (mPhysicalDevice->GetBackendType() == wgpu::BackendType::D3D12 &&
          mTogglesState.IsEnabled(Toggle::D3D12RelaxMinSubgroupSizeTo8)) {
 diff --git a/third_party/dawn/src/dawn/native/Adapter.h b/third_party/dawn/src/dawn/native/Adapter.h
-index 7abf7276d..43e9b8790 100644
+index 684b10c462..b9a0623960 100644
 --- a/third_party/dawn/src/dawn/native/Adapter.h
 +++ b/third_party/dawn/src/dawn/native/Adapter.h
 @@ -76,6 +76,11 @@ class AdapterBase : public RefCounted, public WeakRefSupport<AdapterBase> {
@@ -310,7 +252,7 @@ index 7abf7276d..43e9b8790 100644
      // Return the underlying PhysicalDevice.
      PhysicalDeviceBase* GetPhysicalDevice();
      const PhysicalDeviceBase* GetPhysicalDevice() const;
-@@ -126,6 +131,13 @@ class AdapterBase : public RefCounted, public WeakRefSupport<AdapterBase> {
+@@ -132,6 +137,13 @@ class AdapterBase : public RefCounted, public WeakRefSupport<AdapterBase> {
      // The adapter becomes "consumed" once it has successfully been used to
      // create a device.
      bool mAdapterIsConsumed = false;
@@ -325,10 +267,10 @@ index 7abf7276d..43e9b8790 100644
  
  std::vector<Ref<AdapterBase>> SortAdapters(std::vector<Ref<AdapterBase>> adapters,
 diff --git a/third_party/dawn/src/dawn/native/DawnNative.cpp b/third_party/dawn/src/dawn/native/DawnNative.cpp
-index cbbc35f09..8754b3d0e 100644
+index 85eb712716..d3a9182edf 100644
 --- a/third_party/dawn/src/dawn/native/DawnNative.cpp
 +++ b/third_party/dawn/src/dawn/native/DawnNative.cpp
-@@ -102,6 +102,10 @@ void Adapter::SetUseTieredLimits(bool useTieredLimits) {
+@@ -108,6 +108,10 @@ void Adapter::SetUseTieredLimits(bool useTieredLimits) {
      mImpl->SetUseTieredLimits(useTieredLimits);
  }
  
@@ -339,3 +281,61 @@ index cbbc35f09..8754b3d0e 100644
  bool Adapter::SupportsExternalImages() const {
      return mImpl->GetPhysicalDevice()->SupportsExternalImages();
  }
+diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+index e90f8319e2..6bcfb98652 100644
+--- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
++++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+@@ -6,8 +6,10 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <map>
+ #include <memory>
+ #include <optional>
++#include <set>
+ #include <string_view>
+ #include <vector>
+ 
+@@ -1706,6 +1708,24 @@ bool WebGPUDecoderImpl::use_blocklist() const {
+       safety_level() == webgpu::SafetyLevel::kUnsafe ||
+       std::ranges::contains(require_disabled_toggles_, "adapter_blocklist"));
+ }
++// Intersect the enumerated adapter with the claimed device before the page
++// can read it. An empty feature set means the profile carries no webgpu
++// section and the adapter is left exactly as the backend built it.
++void ApplyProfileWebGPUAdapterCaps(dawn::native::Adapter& adapter) {
++  const auto* profile = base::apostate::Profile::Get();
++  if (!profile || profile->webgpu_features().empty()) {
++    return;
++  }
++  dawn::native::Adapter::ProfileAdapterCaps caps;
++  caps.features = profile->webgpu_features();
++  caps.vendor = profile->webgpu_vendor();
++  caps.architecture = profile->webgpu_architecture();
++  caps.subgroup_min_size = profile->webgpu_subgroup_min();
++  caps.subgroup_max_size = profile->webgpu_subgroup_max();
++  caps.limits = profile->webgpu_limits();
++  adapter.ApplyProfileAdapterCaps(caps);
++}
++
+ 
+ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     wgpu::PowerPreference power_preference,
+@@ -1943,6 +1963,8 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+         continue;
+       }
+ 
++
++      ApplyProfileWebGPUAdapterCaps(native_adapter);
+       return wgpu::Adapter(native_adapter.Get());
+     }
+   }
+@@ -1962,6 +1984,8 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+       continue;
+     }
+ 
++
++    ApplyProfileWebGPUAdapterCaps(native_adapter);
+     return wgpu::Adapter(native_adapter.Get());
+   }
+ 

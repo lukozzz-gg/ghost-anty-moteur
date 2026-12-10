@@ -8,10 +8,10 @@ the range is part of the shader cache key. The range never rises above
 what the host supports.
 
 diff --git a/third_party/angle/src/compiler/translator/Compiler.cpp b/third_party/angle/src/compiler/translator/Compiler.cpp
-index 4e5120076a..3e6a3de198 100644
+index b469132b1a..ef4ff6c6be 100644
 --- a/third_party/angle/src/compiler/translator/Compiler.cpp
 +++ b/third_party/angle/src/compiler/translator/Compiler.cpp
-@@ -1371,6 +1371,8 @@ void TCompiler::setResourceString()
+@@ -1442,6 +1442,8 @@ void TCompiler::setResourceString()
          << ":ANGLE_clip_cull_distance:" << mResources.ANGLE_clip_cull_distance
          << ":MinProgramTextureGatherOffset:" << mResources.MinProgramTextureGatherOffset
          << ":MaxProgramTextureGatherOffset:" << mResources.MaxProgramTextureGatherOffset
@@ -21,10 +21,10 @@ index 4e5120076a..3e6a3de198 100644
          << ":MaxSamples:" << mResources.MaxSamples
          << ":MaxVertexImageUniforms:" << mResources.MaxVertexImageUniforms
 diff --git a/third_party/angle/src/libANGLE/Caps.h b/third_party/angle/src/libANGLE/Caps.h
-index bff8ed8ac3..6181274f77 100644
+index b1ded71a02..cf2a8a88fc 100644
 --- a/third_party/angle/src/libANGLE/Caps.h
 +++ b/third_party/angle/src/libANGLE/Caps.h
-@@ -227,6 +227,7 @@ struct Caps
+@@ -230,6 +230,7 @@ struct Caps
      GLint maxRenderbufferSize     = 0;
      GLfloat minAliasedPointSize   = 1.0f;
      GLfloat maxAliasedPointSize   = 1.0f;
@@ -33,7 +33,7 @@ index bff8ed8ac3..6181274f77 100644
      GLfloat maxAliasedLineWidth   = 0.0f;
  
 diff --git a/third_party/angle/src/libANGLE/Context.cpp b/third_party/angle/src/libANGLE/Context.cpp
-index f893bfb56d..bcd285cd41 100644
+index b6b82a53ce..c0af8ebd7a 100644
 --- a/third_party/angle/src/libANGLE/Context.cpp
 +++ b/third_party/angle/src/libANGLE/Context.cpp
 @@ -79,8 +79,35 @@ bool GetProfileIntegerCap(const char *name, int64_t *value)
@@ -103,12 +103,12 @@ index 77afa1c207..03ece27272 100644
      angle::UpdateHashWithValue(hasher, caps.maxShaderUniformComponents[ShaderType::Vertex]);
  
 diff --git a/third_party/angle/src/libANGLE/Shader.cpp b/third_party/angle/src/libANGLE/Shader.cpp
-index 24d37a30de..2eeeedd33c 100644
+index ee32b33309..dafb796e2a 100644
 --- a/third_party/angle/src/libANGLE/Shader.cpp
 +++ b/third_party/angle/src/libANGLE/Shader.cpp
-@@ -667,6 +667,14 @@ void Shader::compile(const Context *context, angle::JobResultExpectancy resultEx
-     options.validateAST = true;
- #endif
+@@ -681,6 +681,14 @@ void Shader::compile(const Context *context, angle::JobResultExpectancy resultEx
+         options.outputDebugInfo = true;
+     }
  
 +    // Set this before cache lookup. Shader::setShaderKey hashes the compile
 +    // options and complete built-in resources, including Min/MaxPointSize.

@@ -8,28 +8,8 @@ macOS and Windows machines. A GPU-less host has no hardware HEVC
 decoder, so without the software one these calls contradict the claimed
 platform. The arm64 build links ffmpeg's own NEON HEVC routines.
 
-diff --git a/media/ffmpeg/scripts/build_ffmpeg.py b/media/ffmpeg/scripts/build_ffmpeg.py
-index 6e4891bbe4..da85fff4ed 100755
---- a/media/ffmpeg/scripts/build_ffmpeg.py
-+++ b/media/ffmpeg/scripts/build_ffmpeg.py
-@@ -1000,7 +1000,14 @@ def ConfigureAndBuild(target_arch, target_os, host_os, host_arch,
-         '--enable-parser=aac,h264',
-     ])
- 
--    if target_os == 'linux' and target_arch == 'x64':
-+    # Every target whose checked-in config carries the software HEVC decoder.
-+    # Keep this in step with the per-target stanzas in ffmpeg_generated.gni: a
-+    # regeneration that omitted a target here would silently produce a config
-+    # that contradicts the one in the tree. 'linux-noasm' is deliberately absent
-+    # because it builds without assembly, and 'mac' because VideoToolbox already
-+    # answers for HEVC on every Apple host.
-+    if (target_os, target_arch) in (('linux', 'x64'), ('linux', 'arm64'),
-+                                    ('win', 'x64')):
-         configure_flags['Chrome'].extend([
-             '--enable-decoder=hevc', '--enable-parser=hevc',
-         ])
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/config.h b/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/config.h
-index c78cdae..e091c24 100644
+index c78cdaebab..e091c241e2 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/config.h
 +++ b/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/config.h
 @@ -1,7 +1,7 @@
@@ -53,7 +33,7 @@ index c78cdae..e091c24 100644
  #define CONFIG_HUFFMAN 0
  #define CONFIG_HUFFYUVDSP 0
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/config_components.h b/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/config_components.h
-index 88f6b26..071d490 100644
+index 88f6b26f24..071d490f01 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/config_components.h
 +++ b/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/config_components.h
 @@ -145,7 +145,7 @@
@@ -75,7 +55,7 @@ index 88f6b26..071d490 100644
  #define CONFIG_IPU_PARSER 0
  #define CONFIG_JPEG2000_PARSER 0
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/libavcodec/codec_list.c b/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/libavcodec/codec_list.c
-index fe5adb0..8e616c6 100644
+index fe5adb0d92..8e616c63ca 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/libavcodec/codec_list.c
 +++ b/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/libavcodec/codec_list.c
 @@ -1,5 +1,6 @@
@@ -86,7 +66,7 @@ index fe5adb0..8e616c6 100644
      &ff_flac_decoder,
      &ff_mp3_decoder,
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/libavcodec/parser_list.c b/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/libavcodec/parser_list.c
-index e3684b3..93c86ea 100644
+index e3684b3b3d..93c86eafcf 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/libavcodec/parser_list.c
 +++ b/third_party/ffmpeg/chromium/config/Chrome/linux/arm64/libavcodec/parser_list.c
 @@ -2,6 +2,7 @@ static const FFCodecParser * const parser_list[] = {
@@ -98,7 +78,7 @@ index e3684b3..93c86ea 100644
      &ff_opus_parser,
      &ff_vorbis_parser,
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/win/x64/config.asm b/third_party/ffmpeg/chromium/config/Chrome/win/x64/config.asm
-index c080589..0e47cc5 100644
+index c080589552..0e47cc55eb 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/win/x64/config.asm
 +++ b/third_party/ffmpeg/chromium/config/Chrome/win/x64/config.asm
 @@ -737,8 +737,8 @@
@@ -113,7 +93,7 @@ index c080589..0e47cc5 100644
  %define CONFIG_HUFFMAN 0
  %define CONFIG_HUFFYUVDSP 0
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/win/x64/config.h b/third_party/ffmpeg/chromium/config/Chrome/win/x64/config.h
-index 72bb81b..be90b85 100644
+index 72bb81bbf4..be90b85707 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/win/x64/config.h
 +++ b/third_party/ffmpeg/chromium/config/Chrome/win/x64/config.h
 @@ -1,7 +1,7 @@
@@ -137,7 +117,7 @@ index 72bb81b..be90b85 100644
  #define CONFIG_HUFFMAN 0
  #define CONFIG_HUFFYUVDSP 0
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/win/x64/config_components.asm b/third_party/ffmpeg/chromium/config/Chrome/win/x64/config_components.asm
-index fabbfbf..1ec524f 100644
+index fabbfbff06..1ec524f279 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/win/x64/config_components.asm
 +++ b/third_party/ffmpeg/chromium/config/Chrome/win/x64/config_components.asm
 @@ -143,7 +143,7 @@
@@ -159,7 +139,7 @@ index fabbfbf..1ec524f 100644
  %define CONFIG_IPU_PARSER 0
  %define CONFIG_JPEG2000_PARSER 0
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/win/x64/config_components.h b/third_party/ffmpeg/chromium/config/Chrome/win/x64/config_components.h
-index 88f6b26..071d490 100644
+index 88f6b26f24..071d490f01 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/win/x64/config_components.h
 +++ b/third_party/ffmpeg/chromium/config/Chrome/win/x64/config_components.h
 @@ -145,7 +145,7 @@
@@ -181,7 +161,7 @@ index 88f6b26..071d490 100644
  #define CONFIG_IPU_PARSER 0
  #define CONFIG_JPEG2000_PARSER 0
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/win/x64/libavcodec/codec_list.c b/third_party/ffmpeg/chromium/config/Chrome/win/x64/libavcodec/codec_list.c
-index fe5adb0..8e616c6 100644
+index fe5adb0d92..8e616c63ca 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/win/x64/libavcodec/codec_list.c
 +++ b/third_party/ffmpeg/chromium/config/Chrome/win/x64/libavcodec/codec_list.c
 @@ -1,5 +1,6 @@
@@ -192,7 +172,7 @@ index fe5adb0..8e616c6 100644
      &ff_flac_decoder,
      &ff_mp3_decoder,
 diff --git a/third_party/ffmpeg/chromium/config/Chrome/win/x64/libavcodec/parser_list.c b/third_party/ffmpeg/chromium/config/Chrome/win/x64/libavcodec/parser_list.c
-index e3684b3..93c86ea 100644
+index e3684b3b3d..93c86eafcf 100644
 --- a/third_party/ffmpeg/chromium/config/Chrome/win/x64/libavcodec/parser_list.c
 +++ b/third_party/ffmpeg/chromium/config/Chrome/win/x64/libavcodec/parser_list.c
 @@ -2,6 +2,7 @@ static const FFCodecParser * const parser_list[] = {
@@ -204,13 +184,38 @@ index e3684b3..93c86ea 100644
      &ff_opus_parser,
      &ff_vorbis_parser,
 diff --git a/third_party/ffmpeg/ffmpeg_generated.gni b/third_party/ffmpeg/ffmpeg_generated.gni
-index c748234..a03548b 100644
+index c748234185..4322c3a9fe 100644
 --- a/third_party/ffmpeg/ffmpeg_generated.gni
 +++ b/third_party/ffmpeg/ffmpeg_generated.gni
-@@ -653,3 +653,81 @@ if (ffmpeg_branding == "Chrome" && current_cpu == "x64" && os_config == "linux")
-     "//third_party/ffmpeg/libavcodec/x86/hevc",
+@@ -631,6 +631,7 @@ if (ffmpeg_branding == "Chrome" && current_cpu == "x64" && os_config == "linux")
+     "libavcodec/hevc/sei.c",
+     "libavcodec/x86/h26x/h2656dsp.c",
+     "libavcodec/x86/hevc/dsp_init.c",
++    "libavcodec/x86/hevc/pred_init.c",
    ]
- }
+   ffmpeg_asm_sources += [
+     "libavcodec/x86/h26x/h2656_inter.asm",
+@@ -639,6 +640,7 @@ if (ffmpeg_branding == "Chrome" && current_cpu == "x64" && os_config == "linux")
+     "libavcodec/x86/hevc/dequant.asm",
+     "libavcodec/x86/hevc/idct.asm",
+     "libavcodec/x86/hevc/mc.asm",
++    "libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm",
+     "libavcodec/x86/hevc/sao.asm",
+     "libavcodec/x86/hevc/sao_10bit.asm",
+   ]
+@@ -647,9 +649,90 @@ if (ffmpeg_branding == "Chrome" && current_cpu == "x64" && os_config == "linux")
+     "libavcodec/hevc/parse.c",
+     "libavcodec/hevc/parser.c",
+   ]
++  ffmpeg_asm_deps += [
++    "libavcodec/x86/hevc/pred.asm",
++  ]
++  ffmpeg_asm_include_dirs += [
++    "//third_party/ffmpeg/libavcodec/x86",
++    "//third_party/ffmpeg/libavcodec/x86/h26x",
++    "//third_party/ffmpeg/libavcodec/x86/hevc",
++  ]
++}
 +
 +# The same source set on the remaining targets whose config enables the
 +# decoder. Held apart from the linux/x64 stanza above because that one is a
@@ -259,12 +264,12 @@ index c748234..a03548b 100644
 +    "libavcodec/x86/hevc/sao.asm",
 +    "libavcodec/x86/hevc/sao_10bit.asm",
 +  ]
-+  ffmpeg_asm_include_dirs += [
-+    "//third_party/ffmpeg/libavcodec/x86",
-+    "//third_party/ffmpeg/libavcodec/x86/h26x",
-+    "//third_party/ffmpeg/libavcodec/x86/hevc",
-+  ]
-+}
+   ffmpeg_asm_include_dirs += [
+     "//third_party/ffmpeg/libavcodec/x86",
+     "//third_party/ffmpeg/libavcodec/x86/h26x",
+     "//third_party/ffmpeg/libavcodec/x86/hevc",
+   ]
+ }
 +
 +# The arm64 half. hevc/dsp.c:262 and hevc/pred.c:82 call
 +# ff_hevc_dsp_init_aarch64 and ff_hevc_pred_init_aarch64 unconditionally under
@@ -289,39 +294,31 @@ index c748234..a03548b 100644
 +    "libavcodec/aarch64/hevcpred_neon.S",
 +  ]
 +}
-diff --git a/third_party/ffmpeg/ffmpeg_generated.gni b/third_party/ffmpeg/ffmpeg_generated.gni
---- a/third_party/ffmpeg/ffmpeg_generated.gni
-+++ b/third_party/ffmpeg/ffmpeg_generated.gni
-@@ -631,6 +631,7 @@
-     "libavcodec/hevc/sei.c",
-     "libavcodec/x86/h26x/h2656dsp.c",
-     "libavcodec/x86/hevc/dsp_init.c",
-+    "libavcodec/x86/hevc/pred_init.c",
-   ]
-   ffmpeg_asm_sources += [
-     "libavcodec/x86/h26x/h2656_inter.asm",
-@@ -639,6 +640,7 @@
-     "libavcodec/x86/hevc/dequant.asm",
-     "libavcodec/x86/hevc/idct.asm",
-     "libavcodec/x86/hevc/mc.asm",
-+    "libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm",
-     "libavcodec/x86/hevc/sao.asm",
-     "libavcodec/x86/hevc/sao_10bit.asm",
-   ]
-@@ -647,6 +649,9 @@
-     "libavcodec/hevc/parse.c",
-     "libavcodec/hevc/parser.c",
-   ]
-+  ffmpeg_asm_deps += [
-+    "libavcodec/x86/hevc/pred.asm",
-+  ]
-   ffmpeg_asm_include_dirs += [
-     "//third_party/ffmpeg/libavcodec/x86",
-     "//third_party/ffmpeg/libavcodec/x86/h26x",
 diff --git a/third_party/ffmpeg/libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm b/third_party/ffmpeg/libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm
 new file mode 100644
+index 0000000000..4cb5263f81
 --- /dev/null
 +++ b/third_party/ffmpeg/libavcodec/x86/hevc/autorename_libavcodec_x86_hevc_pred.asm
 @@ -0,0 +1,2 @@
 +; Renamed copy: pred.c and pred.asm share a basename. See crbug.com/495833.
 +%include "../../third_party/ffmpeg/libavcodec/x86/hevc/pred.asm"
+diff --git a/media/ffmpeg/scripts/build_ffmpeg.py b/media/ffmpeg/scripts/build_ffmpeg.py
+index cd6007e8cb..41e362ec3a 100755
+--- a/media/ffmpeg/scripts/build_ffmpeg.py
++++ b/media/ffmpeg/scripts/build_ffmpeg.py
+@@ -1202,7 +1202,14 @@ def ConfigureAndBuild(
+         ]
+     )
+ 
+-    if target_os == 'linux' and target_arch == 'x64':
++    # Every target whose checked-in config carries the software HEVC decoder.
++    # Keep this in step with the per-target stanzas in ffmpeg_generated.gni: a
++    # regeneration that omitted a target here would silently produce a config
++    # that contradicts the one in the tree. 'linux-noasm' is deliberately absent
++    # because it builds without assembly, and 'mac' because VideoToolbox already
++    # answers for HEVC on every Apple host.
++    if (target_os, target_arch) in (('linux', 'x64'), ('linux', 'arm64'),
++                                    ('win', 'x64')):
+         configure_flags['Chrome'].extend([
+             '--enable-decoder=hevc', '--enable-parser=hevc',
+         ])

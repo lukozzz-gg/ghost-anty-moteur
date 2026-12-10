@@ -9,7 +9,7 @@ migration and port probes, goes through the relay, and packet size and
 ECN account for the relay so QUIC sees no path-MTU black hole.
 
 diff --git a/net/http/http_stream_factory_job.cc b/net/http/http_stream_factory_job.cc
-index f6c684a247..be967ffc04 100644
+index 7d56007697..654da9603d 100644
 --- a/net/http/http_stream_factory_job.cc
 +++ b/net/http/http_stream_factory_job.cc
 @@ -49,6 +49,7 @@
@@ -58,10 +58,10 @@ index f6c684a247..be967ffc04 100644
              [](const ProxyServer& s) { return !s.is_quic(); })) {
        return ERR_NO_SUPPORTED_PROXIES;
 diff --git a/net/quic/quic_chromium_client_session.cc b/net/quic/quic_chromium_client_session.cc
-index e01838648e..ca4081e04e 100644
+index acb94e65f5..4792afd712 100644
 --- a/net/quic/quic_chromium_client_session.cc
 +++ b/net/quic/quic_chromium_client_session.cc
-@@ -3568,8 +3568,11 @@ void QuicChromiumClientSession::CreateContextForMultiPortPath(
+@@ -3597,8 +3597,11 @@ void QuicChromiumClientSession::CreateContextForMultiPortPath(
    // `ConnectAndConfigureSocket`, bind the socket via this `CreateSocket` call,
    // by passing in `default_network_` instead of
    // `handles::kInvalidNetworkHandle`.
@@ -74,34 +74,21 @@ index e01838648e..ca4081e04e 100644
                                    net_log_.net_log(), net_log_.source());
    DatagramClientSocket* probing_socket_ptr = probing_socket.get();
  
-@@ -3675,8 +3678,11 @@ void QuicChromiumClientSession::StartProbing(
-   // TODO(crbug.com/518753285): Once we no longer bindToNetwork via
-   // `FinishStartProbing`, bind the socket via this `CreateSocket` call, by
-   // passing in `network` instead of `handles::kInvalidNetworkHandle`.
-+  // The session key decides the transport, so a probe for a proxied session is
-+  // relayed through the proxy like every other datagram. Without it the probe
-+  // would go straight to the destination and leak past the proxy.
-   std::unique_ptr<DatagramClientSocket> probing_socket =
--      session_pool_->CreateSocket(handles::kInvalidNetworkHandle,
-+      session_pool_->CreateSocket(session_key_, handles::kInvalidNetworkHandle,
-                                   net_log_.net_log(), net_log_.source());
-   DatagramClientSocket* probing_socket_ptr = probing_socket.get();
- 
-@@ -4338,7 +4344,8 @@ void QuicChromiumClientSession::MigrateWithoutProbing(
+@@ -4372,7 +4375,8 @@ QuicChromiumClientSession::CreateMigrationAttemptContext(
    // `ConnectAndConfigureSocket`, bind the socket via this `CreateSocket` call,
-   // by passing in `network` instead of `handles::kInvalidNetworkHandle`.
-   std::unique_ptr<DatagramClientSocket> socket(session_pool_->CreateSocket(
--      handles::kInvalidNetworkHandle, net_log_.net_log(), net_log_.source()));
+   // by passing in `target_network` instead of `handles::kInvalidNetworkHandle`.
+   std::unique_ptr<DatagramClientSocket> socket = session_pool_->CreateSocket(
+-      handles::kInvalidNetworkHandle, net_log_.net_log(), net_log_.source());
 +      session_key_, handles::kInvalidNetworkHandle, net_log_.net_log(),
-+      net_log_.source()));
++      net_log_.source());
    DatagramClientSocket* socket_ptr = socket.get();
- 
    RecordUnusedConnectionIdsAtMigrationAttempt();
+   return std::make_unique<QuicMigrationAttemptContext>(
 diff --git a/net/quic/quic_chromium_packet_writer.cc b/net/quic/quic_chromium_packet_writer.cc
-index c36b4f6ad2..71a4400d4a 100644
+index 8d105e5d52..b3c8b689e5 100644
 --- a/net/quic/quic_chromium_packet_writer.cc
 +++ b/net/quic/quic_chromium_packet_writer.cc
-@@ -288,7 +288,16 @@ bool QuicChromiumPacketWriter::MaybeRetryAfterWriteError(int rv) {
+@@ -289,7 +289,16 @@ bool QuicChromiumPacketWriter::MaybeRetryAfterWriteError(int rv) {
  
  quic::QuicByteCount QuicChromiumPacketWriter::GetMaxPacketSize(
      const quic::QuicSocketAddress& peer_address) const {
@@ -119,7 +106,7 @@ index c36b4f6ad2..71a4400d4a 100644
  }
  
  bool QuicChromiumPacketWriter::SupportsReleaseTime() const {
-@@ -300,7 +309,11 @@ bool QuicChromiumPacketWriter::IsBatchMode() const {
+@@ -301,7 +310,11 @@ bool QuicChromiumPacketWriter::IsBatchMode() const {
  }
  
  bool QuicChromiumPacketWriter::SupportsEcn() const {
@@ -133,10 +120,10 @@ index c36b4f6ad2..71a4400d4a 100644
  
  quic::QuicPacketBuffer QuicChromiumPacketWriter::GetNextWriteLocation(
 diff --git a/net/quic/quic_session_attempt.cc b/net/quic/quic_session_attempt.cc
-index f3e5d837d2..0aeb8c0189 100644
+index 61abf1c829..1e472409ad 100644
 --- a/net/quic/quic_session_attempt.cc
 +++ b/net/quic/quic_session_attempt.cc
-@@ -19,6 +19,7 @@
+@@ -24,6 +24,7 @@
  #include "net/quic/address_utils.h"
  #include "net/quic/quic_http_stream.h"
  #include "net/quic/quic_session_pool.h"
@@ -144,7 +131,7 @@ index f3e5d837d2..0aeb8c0189 100644
  #include "net/spdy/multiplexed_session_creation_initiator.h"
  #include "net/third_party/quiche/src/quiche/quic/core/quic_versions.h"
  
-@@ -246,7 +247,12 @@ int QuicSessionAttempt::DoCreateSession() {
+@@ -280,7 +281,12 @@ int QuicSessionAttempt::DoCreateSession() {
          std::move(proxy_stream_), std::move(user_agent), net_log(), network_,
          session_creation_initiator_, quic_connection_reuse_details_);
    } else {
@@ -155,11 +142,11 @@ index f3e5d837d2..0aeb8c0189 100644
 +    // than let the capability silently depend on a field trial.
 +    if (base::FeatureList::IsEnabled(net::features::kAsyncQuicSession) ||
 +        IsQuicOverSocks5Chain(key().session_key().proxy_chain())) {
+       cancel_reason_ = base::MakeRefCounted<base::RefCountedData<CancelReason>>(
+           CancelReason::kCancelled);
        return pool()->CreateSessionAsync(
-           base::BindOnce(&QuicSessionAttempt::HandleCreateSessionResult,
-                          weak_ptr_factory_.GetWeakPtr()),
 diff --git a/net/quic/quic_session_pool.cc b/net/quic/quic_session_pool.cc
-index 5ad8f3c96b..2e281955ee 100644
+index d956c233b0..4a570bce75 100644
 --- a/net/quic/quic_session_pool.cc
 +++ b/net/quic/quic_session_pool.cc
 @@ -13,6 +13,7 @@
@@ -167,10 +154,10 @@ index 5ad8f3c96b..2e281955ee 100644
  #include <vector>
  
 +#include "base/apostate/profile.h"
+ #include "base/containers/flat_set.h"
  #include "base/feature_list.h"
  #include "base/functional/bind.h"
- #include "base/functional/callback_helpers.h"
-@@ -77,6 +78,7 @@
+@@ -81,6 +82,7 @@
  #include "net/socket/next_proto.h"
  #include "net/socket/socket_performance_watcher.h"
  #include "net/socket/socket_performance_watcher_factory.h"
@@ -178,7 +165,7 @@ index 5ad8f3c96b..2e281955ee 100644
  #include "net/socket/udp_client_socket.h"
  #include "net/spdy/multiplexed_session_creation_initiator.h"
  #include "net/third_party/quiche/src/quiche/quic/core/crypto/crypto_protocol.h"
-@@ -407,6 +409,38 @@ std::optional<int> GetQuicSocketSendBufferSize() {
+@@ -430,6 +432,38 @@ std::optional<int> GetQuicSocketSendBufferSize() {
    return quic::kMaxOutgoingPacketSize * 20;
  }
  
@@ -217,7 +204,7 @@ index 5ad8f3c96b..2e281955ee 100644
  }  // namespace
  
  QuicSessionRequest::QuicSessionRequest(QuicSessionPool* pool) : pool_(pool) {}
-@@ -990,11 +1024,20 @@ int QuicSessionPool::RequestSession(
+@@ -1019,11 +1053,20 @@ int QuicSessionPool::RequestSession(
    QuicConnectionReuseDetails quic_connection_reuse_details =
        DetermineQuicConnectionReuseDetails(session_key);
  
@@ -241,7 +228,7 @@ index 5ad8f3c96b..2e281955ee 100644
        job = std::make_unique<AsyncDnsJob>(
            this, quic_version, host_resolver_, std::move(key),
            CreateCryptoConfigHandle(QuicCryptoClientConfigKey(session_key)),
-@@ -1463,6 +1506,7 @@ handles::NetworkHandle QuicSessionPool::FindAlternateNetwork(
+@@ -1492,6 +1535,7 @@ handles::NetworkHandle QuicSessionPool::FindAlternateNetwork(
  }
  
  std::unique_ptr<DatagramClientSocket> QuicSessionPool::CreateSocket(
@@ -249,7 +236,7 @@ index 5ad8f3c96b..2e281955ee 100644
      handles::NetworkHandle target_network,
      NetLog* net_log,
      const NetLogSource& source) {
-@@ -1471,7 +1515,31 @@ std::unique_ptr<DatagramClientSocket> QuicSessionPool::CreateSocket(
+@@ -1500,7 +1544,31 @@ std::unique_ptr<DatagramClientSocket> QuicSessionPool::CreateSocket(
    if (params_.enable_socket_recv_optimization) {
      socket->EnableRecvOptimization();
    }
@@ -282,7 +269,7 @@ index 5ad8f3c96b..2e281955ee 100644
  }
  
  void QuicSessionPool::OnIPAddressChanged(
-@@ -2194,8 +2262,9 @@ int QuicSessionPool::CreateSessionSync(
+@@ -2231,8 +2299,9 @@ int QuicSessionPool::CreateSessionSync(
    *session = nullptr;
    // TODO(crbug.com/40256842): This logic only knows how to try one IP
    // endpoint.
@@ -294,7 +281,7 @@ index 5ad8f3c96b..2e281955ee 100644
  
    // If migrate_sessions_on_network_change_v2 is on, passing in
    // handles::kInvalidNetworkHandle will bind the socket to the default network.
-@@ -2247,8 +2316,9 @@ int QuicSessionPool::CreateSessionAsync(
+@@ -2284,8 +2353,9 @@ int QuicSessionPool::CreateSessionAsync(
      std::optional<ConnectionManagementConfig> connection_management_config) {
    // TODO(crbug.com/40256842): This logic only knows how to try one IP
    // endpoint.
@@ -307,10 +294,10 @@ index 5ad8f3c96b..2e281955ee 100644
    ConnectAndConfigureCallback connect_and_configure_callback = base::BindOnce(
        [](CompletionOnceCallback cb, int rv,
 diff --git a/net/quic/quic_session_pool.h b/net/quic/quic_session_pool.h
-index aec9c649cc..04e5a69c07 100644
+index 9cfd623ce5..2d89cab8fa 100644
 --- a/net/quic/quic_session_pool.h
 +++ b/net/quic/quic_session_pool.h
-@@ -509,9 +509,18 @@ class NET_EXPORT_PRIVATE QuicSessionPool
+@@ -527,9 +527,18 @@ class NET_EXPORT_PRIVATE QuicSessionPool
    handles::NetworkHandle FindAlternateNetwork(
        handles::NetworkHandle old_network);
  
@@ -332,10 +319,10 @@ index aec9c649cc..04e5a69c07 100644
        NetLog* net_log,
        const NetLogSource& source);
 diff --git a/net/quic/quic_session_pool_direct_job.cc b/net/quic/quic_session_pool_direct_job.cc
-index fe50a96087..d931eff013 100644
+index 4cb8b92f8c..0aaabc645f 100644
 --- a/net/quic/quic_session_pool_direct_job.cc
 +++ b/net/quic/quic_session_pool_direct_job.cc
-@@ -19,6 +19,7 @@
+@@ -24,6 +24,7 @@
  #include "net/quic/quic_crypto_client_config_handle.h"
  #include "net/quic/quic_http_stream.h"
  #include "net/quic/quic_session_pool.h"
@@ -343,7 +330,7 @@ index fe50a96087..d931eff013 100644
  #include "net/spdy/multiplexed_session_creation_initiator.h"
  #include "net/ssl/ssl_config_service.h"
  #include "net/third_party/quiche/src/quiche/quic/core/quic_versions.h"
-@@ -140,9 +141,25 @@ int QuicSessionPool::DirectJob::DoResolveHost() {
+@@ -219,9 +220,25 @@ int QuicSessionPool::DirectJob::DoResolveHost() {
    HostResolver::ResolveHostParameters parameters;
    parameters.initial_priority = priority_;
    parameters.secure_dns_policy = key_.session_key().secure_dns_policy();
@@ -372,7 +359,7 @@ index fe50a96087..d931eff013 100644
    // Unretained is safe because |this| owns the request, ensuring cancellation
    // on destruction.
    return resolve_host_request_->Start(
-@@ -168,20 +185,26 @@ int QuicSessionPool::DirectJob::DoResolveHostComplete(int rv) {
+@@ -247,20 +264,26 @@ int QuicSessionPool::DirectJob::DoResolveHostComplete(int rv) {
    // provides new IP endpoints. Iterate through them to check if we
    // can perform cross-origin IP pooling with an existing session, which will
    // set up a session alias, if found.
@@ -413,7 +400,7 @@ index fe50a96087..d931eff013 100644
      }
    }
    io_state_ = STATE_ATTEMPT_SESSION;
-@@ -211,9 +234,14 @@ int QuicSessionPool::DirectJob::DoAttemptSession() {
+@@ -290,9 +313,14 @@ int QuicSessionPool::DirectJob::DoAttemptSession() {
      return ERR_DNS_NO_MATCHING_SUPPORTED_ALPN;
    }
  
@@ -422,15 +409,15 @@ index fe50a96087..d931eff013 100644
 +  const bool use_dns_aliases =
 +      use_dns_aliases_ &&
 +      !IsQuicOverSocks5Chain(key_.session_key().proxy_chain());
-   std::set<std::string> dns_aliases =
+   base::flat_set<std::string> dns_aliases =
 -      use_dns_aliases_ ? resolve_host_request_->GetDnsAliasResults()
--                       : std::set<std::string>();
+-                       : base::flat_set<std::string>();
 +      use_dns_aliases ? resolve_host_request_->GetDnsAliasResults()
-+                      : std::set<std::string>();
++                      : base::flat_set<std::string>();
    // Passing an empty `crypto_client_config_handle` is safe because this job
    // already owns a handle.
    session_attempt_ = std::make_unique<QuicSessionAttempt>(
-@@ -221,7 +249,7 @@ int QuicSessionPool::DirectJob::DoAttemptSession() {
+@@ -300,7 +328,7 @@ int QuicSessionPool::DirectJob::DoAttemptSession() {
        std::move(quic_version_used), cert_verify_flags_,
        dns_resolution_start_time_, dns_resolution_end_time_,
        resolve_host_request_->GetResolutionDetails(),
@@ -440,10 +427,10 @@ index fe50a96087..d931eff013 100644
        session_creation_initiator_, quic_connection_reuse_details_,
        connection_management_config_);
 diff --git a/net/quic/quic_session_pool_test.cc b/net/quic/quic_session_pool_test.cc
-index 094b648140..22c2778563 100644
+index 39bc7f01d6..e70e2341b6 100644
 --- a/net/quic/quic_session_pool_test.cc
 +++ b/net/quic/quic_session_pool_test.cc
-@@ -9923,7 +9923,8 @@ TEST_P(QuicSessionPoolTest,
+@@ -9994,7 +9994,8 @@ TEST_P(QuicSessionPoolTest,
    session->CloseSessionOnErrorLater(
        0, quic::QUIC_TOO_MANY_RTOS, quic::ConnectionCloseBehavior::SILENT_CLOSE);
    std::unique_ptr<DatagramClientSocket> socket(pool_->CreateSocket(
@@ -453,7 +440,7 @@ index 094b648140..22c2778563 100644
    auto writer = std::make_unique<QuicChromiumPacketWriter>(socket.get(),
                                                             task_runner.get());
    auto reader = std::make_unique<QuicChromiumPacketReader>(
-@@ -10003,7 +10004,8 @@ TEST_P(QuicSessionPoolTest,
+@@ -10074,7 +10075,8 @@ TEST_P(QuicSessionPoolTest,
                                      callback_.callback()));
  
    std::unique_ptr<DatagramClientSocket> socket(pool_->CreateSocket(
