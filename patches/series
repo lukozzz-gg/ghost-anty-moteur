@@ -152,3 +152,4 @@
 0156-fonts-a-windows-persona-names-variable-font-instances.patch
 0157-webgpu-the-software-adapter-passes-155s-fallback-gate.patch
 0158-keyboard-a-french-persona-types-on-azerty.patch
+0159-startup-no-infobar-for-host-resolver-rules.patch

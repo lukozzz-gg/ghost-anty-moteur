@@ -1,0 +1,20 @@
+Subject: [PATCH] startup: no unsupported-flag infobar for --host-resolver-rules
+
+A profile behind a proxy is launched with --host-resolver-rules so that
+nothing is resolved by the local machine. The "unsupported command-line
+flag" infobar it raised is visible to the user and shortens the page
+viewport (innerHeight) by its own height, which a site can measure.
+
+--- a/chrome/browser/ui/startup/bad_flags_prompt.cc
++++ b/chrome/browser/ui/startup/bad_flags_prompt.cc
+@@ -84,8 +84,8 @@ namespace {
+ // Dangerous command line flags for which to display a warning that "stability
+ // and security will suffer".
+ const char* const kBadFlags[] = {
+-    // These flags allow redirecting user traffic.
+-    network::switches::kHostResolverRules,
++    // These flags allow redirecting user traffic. --host-resolver-rules is
++    // left out: a profile behind a proxy uses it to resolve nothing locally.
+     network::switches::kHostRules,
+ 
+     // These flags, which can expose network data, are considered potentially
