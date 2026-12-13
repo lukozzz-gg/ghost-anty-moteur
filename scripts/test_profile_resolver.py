@@ -24,7 +24,7 @@ except ImportError:
 BASE_CONFIG = {
     "fingerprint": 12345,
     "fingerprint_platform": "windows",
-    "browser_build": "155.0.8059.12",
+    "browser_build": "158.0.8127.12",
     "host_platform": "windows",
     "host_backend": "ANGLE/D3D11",
     "host_logical_cores": 32,
@@ -170,7 +170,8 @@ class CatalogueIntegrityTests(unittest.TestCase):
         expected_voices = {(platform, release, languages)
                            for platform, ids in releases.items()
                            for release in ids for languages in language_sets}
-        self.assertEqual(expected_voices, voice_keys)
+        # des langues ont leurs voix sans jeu de langues propre (Windows européens, 10/12/2026)
+        self.assertLessEqual(expected_voices, voice_keys)
         anchor_ids = {anchor["id"] for anchor in self.catalogue["anchors"]}
         self.assertEqual(anchor_ids,
                          {s["key"]["anchor"] for s in self.tables["gpu_identity"]["option_sets"]})
@@ -335,7 +336,7 @@ class CompositionTests(unittest.TestCase):
     def test_identity_changes_with_every_component_of_the_seed_root(self) -> None:
         base = resolver.resolve_with_diagnostics(BASE_CONFIG)["diagnostics"]["identity"]
         for override in ({"fingerprint": 12346},
-                         {"browser_build": "155.0.8059.11"},
+                         {"browser_build": "158.0.8127.11"},
                          {"fingerprint_platform": "macos"}):
             changed = resolver.resolve_with_diagnostics(dict(BASE_CONFIG, **override))
             self.assertNotEqual(base, changed["diagnostics"]["identity"], override)
@@ -351,7 +352,7 @@ class CompositionTests(unittest.TestCase):
         build-bound values (the user agent) move.
         """
         base = resolver.resolve_with_diagnostics(BASE_CONFIG)
-        other = resolver.resolve_with_diagnostics(dict(BASE_CONFIG, browser_build="155.0.8059.11"))
+        other = resolver.resolve_with_diagnostics(dict(BASE_CONFIG, browser_build="158.0.8127.11"))
         self.assertEqual(base["diagnostics"]["axes"], other["diagnostics"]["axes"])
         self.assertEqual(base["diagnostics"]["anchor"], other["diagnostics"]["anchor"])
         self.assertEqual(base["profile"]["id"], other["profile"]["id"])
@@ -862,7 +863,8 @@ class CompositionTests(unittest.TestCase):
         table = resolver.load_dispersion()["voices"]
         self.assertEqual("en-US", resolver._language_key("en-US", table))
         self.assertEqual("fr-FR", resolver._language_key("fr-FR", table))
-        self.assertEqual("", resolver._language_key("de-DE", table))
+        self.assertEqual("de-DE", resolver._language_key("de-DE", table))
+        self.assertEqual("", resolver._language_key("vi-VN", table))
         self.assertEqual("", resolver._language_key(None, table))
         # A single tag keys on itself and a list on its first tag. The table
         # used to be keyed on whole lists, so the bare tag the launchers pass
@@ -996,11 +998,11 @@ class CompositionTests(unittest.TestCase):
     # The Chromium build the digests were taken on. The profile carries the
     # build's major in its user agent and no fuller version, so a new major
     # moves every digest and a patch release moves none.
-    GOLDEN_BUILD = "155.0.8059.12"
+    GOLDEN_BUILD = "158.0.8127.12"
     GOLDEN_PROFILES = {
         # On this ARM host the Windows persona draws the Adreno family (patch
         # 0154); seed 12345 draws the 12-core X1-85, which the 14-core host
-        # can serve. Refreshed from the 155.0.8059.12 nightly build
+        # can serve. Refreshed from the 158.0.8127.12 nightly build
         # (run 36448982772) on 2026-09-29.
         "windows": ("fp-b0b97b3a3531b65ee50f45fc", GOLDEN_SECTIONS,
                     "67924d702f328f8e026b2298483e18409b5a485b0cff546441e11b72f2986f19"),

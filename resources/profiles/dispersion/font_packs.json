@@ -100,6 +100,7 @@
         "Comic Sans MS",
         "Copperplate",
         "Corsiva Hebrew",
+        "Courier",
         "Courier New",
         "DIN Alternate",
         "DIN Condensed",
@@ -143,6 +144,7 @@
         "Kailasa",
         "Kannada MN",
         "Kannada Sangam MN",
+        "Kefa",
         "Kefa III",
         "Khmer MN",
         "Khmer Sangam MN",
@@ -222,6 +224,7 @@
         "Songti SC",
         "Songti TC",
         "Sukhumvit Set",
+        "Superclarendon",
         "Symbol",
         "Tahoma",
         "Tamil MN",
@@ -229,6 +232,7 @@
         "Telugu MN",
         "Telugu Sangam MN",
         "Thonburi",
+        "Times",
         "Times New Roman",
         "Trattatello",
         "Trebuchet MS",
@@ -239,7 +243,8 @@
         "Wingdings 2",
         "Wingdings 3",
         "Zapf Dingbats",
-        "Zapfino"
+        "Zapfino",
+        "system-ui"
        ]
       }
      },
@@ -340,6 +345,7 @@
         "Comic Sans MS",
         "Copperplate",
         "Corsiva Hebrew",
+        "Courier",
         "Courier New",
         "DIN Alternate",
         "DIN Condensed",
@@ -383,6 +389,7 @@
         "Kailasa",
         "Kannada MN",
         "Kannada Sangam MN",
+        "Kefa",
         "Kefa III",
         "Khmer MN",
         "Khmer Sangam MN",
@@ -462,6 +469,7 @@
         "Songti SC",
         "Songti TC",
         "Sukhumvit Set",
+        "Superclarendon",
         "Symbol",
         "Tahoma",
         "Tamil MN",
@@ -469,6 +477,7 @@
         "Telugu MN",
         "Telugu Sangam MN",
         "Thonburi",
+        "Times",
         "Times New Roman",
         "Trattatello",
         "Trebuchet MS",
@@ -479,7 +488,8 @@
         "Wingdings 2",
         "Wingdings 3",
         "Zapf Dingbats",
-        "Zapfino"
+        "Zapfino",
+        "system-ui"
        ]
       }
      },
@@ -580,6 +590,7 @@
         "Comic Sans MS",
         "Copperplate",
         "Corsiva Hebrew",
+        "Courier",
         "Courier New",
         "DIN Alternate",
         "DIN Condensed",
@@ -623,6 +634,7 @@
         "Kailasa",
         "Kannada MN",
         "Kannada Sangam MN",
+        "Kefa",
         "Kefa III",
         "Khmer MN",
         "Khmer Sangam MN",
@@ -702,6 +714,7 @@
         "Songti SC",
         "Songti TC",
         "Sukhumvit Set",
+        "Superclarendon",
         "Symbol",
         "Tahoma",
         "Tamil MN",
@@ -709,6 +722,7 @@
         "Telugu MN",
         "Telugu Sangam MN",
         "Thonburi",
+        "Times",
         "Times New Roman",
         "Trattatello",
         "Trebuchet MS",
@@ -719,7 +733,8 @@
         "Wingdings 2",
         "Wingdings 3",
         "Zapf Dingbats",
-        "Zapfino"
+        "Zapfino",
+        "system-ui"
        ]
       }
      },

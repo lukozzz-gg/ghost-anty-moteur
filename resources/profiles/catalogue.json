@@ -205,7 +205,7 @@
    "file": "dispersion/gpu_identity.json",
    "label": "gpu_identity",
    "option_sets": 6,
-   "options": 85,
+   "options": 87,
    "selection": "single",
    "servability": "anchor-member"
   },
@@ -216,8 +216,8 @@
    ],
    "file": "dispersion/machine_class.json",
    "label": "machine_class",
-   "option_sets": 85,
-   "options": 182,
+   "option_sets": 87,
+   "options": 192,
    "selection": "single",
    "servability": "none"
   },
@@ -228,8 +228,8 @@
    ],
    "file": "dispersion/cpu.json",
    "label": "cpu",
-   "option_sets": 85,
-   "options": 392,
+   "option_sets": 87,
+   "options": 389,
    "selection": "single",
    "servability": "clamp-down"
   },
@@ -240,8 +240,8 @@
    ],
    "file": "dispersion/memory.json",
    "label": "memory",
-   "option_sets": 85,
-   "options": 265,
+   "option_sets": 87,
+   "options": 273,
    "selection": "single",
    "servability": "clamp-down"
   },
@@ -338,8 +338,8 @@
    ],
    "file": "dispersion/voices.json",
    "label": "voices",
-   "option_sets": 28,
-   "options": 28,
+   "option_sets": 112,
+   "options": 112,
    "selection": "single",
    "servability": "none"
   },
