@@ -153,3 +153,4 @@
 0157-webgpu-the-software-adapter-passes-155s-fallback-gate.patch
 0158-keyboard-a-french-persona-types-on-azerty.patch
 0159-startup-no-infobar-for-host-resolver-rules.patch
+0160-webauthn-a-mac-persona-reports-its-platform-authenticator.patch

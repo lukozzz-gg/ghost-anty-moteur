@@ -24,7 +24,7 @@ except ImportError:
 BASE_CONFIG = {
     "fingerprint": 12345,
     "fingerprint_platform": "windows",
-    "browser_build": "158.0.8127.12",
+    "browser_build": "159.0.8154.12",
     "host_platform": "windows",
     "host_backend": "ANGLE/D3D11",
     "host_logical_cores": 32,
@@ -76,7 +76,8 @@ WINDOWS_11_FONTS_REPO = frozenset({
 })
 # Windows system families the repo does not ship. A Windows pack may allow
 # them, since real machines have them, but may not require them.
-WINDOWS_FAMILIES_NOT_IN_REPO = frozenset({"Marlett"})
+# Helvetica : alias de Windows vers Arial ; Cascadia : livrée avec le Terminal de Windows 11 (relevé du 13/12/2026)
+WINDOWS_FAMILIES_NOT_IN_REPO = frozenset({"Marlett", "Helvetica", "Cascadia Code", "Cascadia Mono"})
 
 
 def _mirror_catalogue(destination: Path) -> Path:
@@ -336,7 +337,7 @@ class CompositionTests(unittest.TestCase):
     def test_identity_changes_with_every_component_of_the_seed_root(self) -> None:
         base = resolver.resolve_with_diagnostics(BASE_CONFIG)["diagnostics"]["identity"]
         for override in ({"fingerprint": 12346},
-                         {"browser_build": "158.0.8127.11"},
+                         {"browser_build": "159.0.8154.11"},
                          {"fingerprint_platform": "macos"}):
             changed = resolver.resolve_with_diagnostics(dict(BASE_CONFIG, **override))
             self.assertNotEqual(base, changed["diagnostics"]["identity"], override)
@@ -352,7 +353,7 @@ class CompositionTests(unittest.TestCase):
         build-bound values (the user agent) move.
         """
         base = resolver.resolve_with_diagnostics(BASE_CONFIG)
-        other = resolver.resolve_with_diagnostics(dict(BASE_CONFIG, browser_build="158.0.8127.11"))
+        other = resolver.resolve_with_diagnostics(dict(BASE_CONFIG, browser_build="159.0.8154.11"))
         self.assertEqual(base["diagnostics"]["axes"], other["diagnostics"]["axes"])
         self.assertEqual(base["diagnostics"]["anchor"], other["diagnostics"]["anchor"])
         self.assertEqual(base["profile"]["id"], other["profile"]["id"])
@@ -998,11 +999,11 @@ class CompositionTests(unittest.TestCase):
     # The Chromium build the digests were taken on. The profile carries the
     # build's major in its user agent and no fuller version, so a new major
     # moves every digest and a patch release moves none.
-    GOLDEN_BUILD = "158.0.8127.12"
+    GOLDEN_BUILD = "159.0.8154.12"
     GOLDEN_PROFILES = {
         # On this ARM host the Windows persona draws the Adreno family (patch
         # 0154); seed 12345 draws the 12-core X1-85, which the 14-core host
-        # can serve. Refreshed from the 158.0.8127.12 nightly build
+        # can serve. Refreshed from the 159.0.8154.12 nightly build
         # (run 36448982772) on 2026-09-29.
         "windows": ("fp-b0b97b3a3531b65ee50f45fc", GOLDEN_SECTIONS,
                     "67924d702f328f8e026b2298483e18409b5a485b0cff546441e11b72f2986f19"),
