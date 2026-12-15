@@ -338,8 +338,8 @@
    ],
    "file": "dispersion/voices.json",
    "label": "voices",
-   "option_sets": 112,
-   "options": 112,
+   "option_sets": 220,
+   "options": 220,
    "selection": "single",
    "servability": "none"
   },

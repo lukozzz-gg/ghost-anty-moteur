@@ -866,7 +866,8 @@ class CompositionTests(unittest.TestCase):
         mac = {"platform": "macos", "os_release": "macos-26-6-2"}
         for tag, parents, key in (("en-US", windows, "en-US"), ("fr-FR", windows, "fr-FR"),
                                   ("de-DE", windows, "de-DE"), ("vi-VN", windows, ""),
-                                  (None, windows, ""), ("fr-FR", mac, "fr-FR"), ("de-DE", mac, "")):
+                                  (None, windows, ""), ("fr-FR", mac, "fr-FR"), ("de-DE", mac, "de-DE"),
+                                  ("ja-JP", mac, "")):
             self.assertEqual(key, resolver._language_key(tag, table, parents), (tag, parents))
         # Every platform composes in every language the table names.
         tags = sorted({s["key"]["languages"] for s in table["option_sets"]} - {""})
