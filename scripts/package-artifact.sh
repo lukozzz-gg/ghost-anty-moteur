@@ -61,6 +61,8 @@ headless_lib_data.pak
 MEIPreload'
     ;;
   windows-x64)
+    # dxcompiler.dll: without it requestDevice() fails on every page that uses
+    # WebGPU, with an error Google Chrome never gives.
     required='chrome.exe
 chrome.dll
 chrome_elf.dll
@@ -69,12 +71,13 @@ resources.pak
 chrome_100_percent.pak
 chrome_200_percent.pak
 v8_context_snapshot.bin
+dxcompiler.dll
+d3dcompiler_47.dll
 locales'
     optional='libEGL.dll
 libGLESv2.dll
 vk_swiftshader.dll
 vulkan-1.dll
-d3dcompiler_47.dll
 mojo_core.dll'
     ;;
   *) die "unsupported target: $TARGET" ;;

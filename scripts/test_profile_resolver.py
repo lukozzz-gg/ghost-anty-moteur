@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -77,7 +78,9 @@ WINDOWS_11_FONTS_REPO = frozenset({
 # Windows system families the repo does not ship. A Windows pack may allow
 # them, since real machines have them, but may not require them.
 # Helvetica : alias de Windows vers Arial ; Cascadia : livrée avec le Terminal de Windows 11 (relevé du 13/12/2026)
-WINDOWS_FAMILIES_NOT_IN_REPO = frozenset({"Marlett", "Helvetica", "Cascadia Code", "Cascadia Mono"})
+WINDOWS_FAMILIES_NOT_IN_REPO = frozenset({"Marlett", "Helvetica"})
+# et les noms que Chrome accepte en plus des familles : instances de Cascadia et Nirmala Text, noms localisés (relevé du 15/12/2026)
+WINDOWS_EXTRA_NAME = re.compile(r"[^\x00-\x7f]|MSCS|^(Cascadia|Nirmala Text|Franklin Gothic Medium) ?")
 
 
 def _mirror_catalogue(destination: Path) -> Path:
@@ -266,7 +269,8 @@ class CatalogueIntegrityTests(unittest.TestCase):
                     from_repo = WINDOWS_11_FONTS_REPO | {
                         instance for family, instances in WINDOWS_VARIABLE_INSTANCES.items()
                         if family in WINDOWS_11_FONTS_REPO for instance in instances}
-                    self.assertLessEqual(set(families) - from_repo,
+                    self.assertLessEqual({f for f in set(families) - from_repo
+                                         if not WINDOWS_EXTRA_NAME.search(f)},
                                          WINDOWS_FAMILIES_NOT_IN_REPO, option["id"])
 
     def test_media_labels_are_platform_correct(self) -> None:
