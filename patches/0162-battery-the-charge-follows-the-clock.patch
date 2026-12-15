@@ -1,0 +1,175 @@
+Subject: [PATCH] battery: the charge follows the clock
+
+A battery section was served as written, so a profile answered the same level
+and the same remaining time on every launch, for its whole life, and no page
+ever saw a levelchange event. Five levels existed in the whole catalogue. The
+section now only says that the machine has a battery; the charge is a function
+of the profile's id and the wall clock, and moves while a page listens.
+
+--- a/third_party/blink/renderer/modules/battery/battery_dispatcher.cc	2026-12-15 22:36:02
++++ b/third_party/blink/renderer/modules/battery/battery_dispatcher.cc	2026-12-15 22:36:17
+@@ -4,10 +4,11 @@
+ 
+ #include "third_party/blink/renderer/modules/battery/battery_dispatcher.h"
+ 
+-#include <algorithm>
++#include <cmath>
+ #include <optional>
+ 
+ #include "base/apostate/profile.h"
++#include "base/hash/hash.h"
+ #include "base/location.h"
+ #include "base/time/time.h"
+ #include "services/device/public/mojom/battery_status.mojom-blink.h"
+@@ -71,38 +72,55 @@
+                          /*discharging_time=*/kForever, /*level=*/1.0);
+   }
+ 
+-  const bool charging = profile->battery_charging().value_or(false);
+-  const double level =
+-      std::clamp(profile->battery_level().value_or(1.0), 0.0, 1.0);
++  // A laptop whose charge never moves is not a laptop: the catalogue's five
++  // levels, served as they are, gave one profile the same 87% every day of its
++  // life. So the profile says only that there is a battery, and the charge
++  // follows the wall clock: it drains to 20%, charges back, then stays full on
++  // the charger for a while. The pace and the starting point come from the
++  // profile's own id, so two profiles open side by side disagree, and every
++  // process and every reload of one profile agrees.
++  const uint32_t hash = base::PersistentHash(profile->source_id());
++  constexpr double kFloor = 0.2;
++  const double drain_minutes = 300 + hash % 241;         // 5 h to 9 h for 100%
++  const double charge_minutes = 90 + (hash >> 8) % 61;   // 20% to 100%
++  const double full_minutes = 60 + (hash >> 16) % 181;   // left plugged in
++  const double discharge_phase = (1 - kFloor) * drain_minutes;
++  const double cycle = discharge_phase + charge_minutes + full_minutes;
++  const double minute = std::fmod(
++      base::Time::Now().InSecondsFSinceUnixEpoch() / 60 + hash % 100000, cycle);
+ 
+-  // Whole minutes. macOS can only produce a multiple of 60, so a finer figure
+-  // could not have come from the platform a macOS profile claims; Windows and
+-  // UPower report seconds, where a whole minute is a value they can produce.
+-  auto whole_minutes = [](std::optional<int> seconds) {
+-    return seconds ? base::Minutes((*seconds + 30) / 60)
+-                   : base::TimeDelta::Max();
+-  };
+-
+-  // The API pins each time to Infinity in the direction the charge is not
+-  // moving, and a battery already full on the charger needs no time to fill.
+-  // Deriving both from the charging flag means a profile cannot state a pair
+-  // the API itself forbids.
+-  if (charging) {
++  // Whole minutes, the only granularity macOS can produce. The API pins each
++  // time to Infinity in the direction the charge is not moving, and a battery
++  // already full on the charger needs no time to fill.
++  if (minute < discharge_phase) {
++    const double level = 1 - minute / drain_minutes;
++    return BatteryStatus(false, kForever,
++                         base::Minutes(std::round(level * drain_minutes)),
++                         level);
++  }
++  const double charged = (minute - discharge_phase) / charge_minutes;
++  if (charged < 1) {
+     return BatteryStatus(
+-        true,
+-        level >= 1.0 ? base::TimeDelta()
+-                     : whole_minutes(profile->battery_charging_time_seconds()),
+-        kForever, level);
++        true, base::Minutes(std::ceil((1 - charged) * charge_minutes)),
++        kForever, kFloor + (1 - kFloor) * charged);
+   }
+-  return BatteryStatus(
+-      false, kForever,
+-      whole_minutes(profile->battery_discharging_time_seconds()), level);
++  return BatteryStatus(true, base::TimeDelta(), kForever, 1.0);
+ }
+ 
+-void BatteryDispatcher::DeliverProfileBatteryStatus() {
+-  if (std::optional<BatteryStatus> from_profile = ProfileBatteryStatus()) {
+-    UpdateBatteryStatus(*from_profile);
++void BatteryDispatcher::DeliverProfileBatteryStatus(LocalDOMWindow* window) {
++  std::optional<BatteryStatus> from_profile = ProfileBatteryStatus();
++  if (!from_profile || !window) {
++    return;
+   }
++  // Refreshed at the pace the platforms report, so a page left open sees the
++  // levelchange events a real one sends it. Posted before the controllers hear
++  // of this status, because one of them may stop listening.
++  profile_task_ = PostDelayedCancellableTask(
++      *window->GetTaskRunner(TaskType::kMiscPlatformAPI), FROM_HERE,
++      BindOnce(&BatteryDispatcher::DeliverProfileBatteryStatus,
++               WrapWeakPersistent(this), WrapWeakPersistent(window)),
++      base::Minutes(1));
++  UpdateBatteryStatus(*from_profile);
+ }
+ 
+ void BatteryDispatcher::StartListening(LocalDOMWindow* window) {
+@@ -110,18 +128,17 @@
+ 
+   if (ProfileBatteryStatus()) {
+     // The monitor is never bound, so the host's charger and charge level are
+-    // not read at all. One status is delivered and nothing re-queries, so two
+-    // reads in one launch agree and no levelchange event ever fires.
++    // not read at all.
+     //
+     // Posted rather than delivered inline. getBattery() resolves after an IPC
+     // round trip on a stock build, and PlatformEventDispatcher sets
+     // is_listening_ only once StartListening has returned, so notifying from
+     // inside it would resolve the promise a turn early and reenter the
+     // dispatcher's own bookkeeping.
+-    window->GetTaskRunner(TaskType::kMiscPlatformAPI)
+-        ->PostTask(FROM_HERE,
+-                   BindOnce(&BatteryDispatcher::DeliverProfileBatteryStatus,
+-                            WrapPersistent(this)));
++    profile_task_ = PostCancellableTask(
++        *window->GetTaskRunner(TaskType::kMiscPlatformAPI), FROM_HERE,
++        BindOnce(&BatteryDispatcher::DeliverProfileBatteryStatus,
++                 WrapPersistent(this), WrapWeakPersistent(window)));
+     return;
+   }
+ 
+@@ -134,6 +151,7 @@
+ 
+ void BatteryDispatcher::StopListening() {
+   monitor_.reset();
++  profile_task_.Cancel();
+   has_latest_data_ = false;
+ }
+ 
+--- a/third_party/blink/renderer/modules/battery/battery_dispatcher.h	2026-12-15 22:36:02
++++ b/third_party/blink/renderer/modules/battery/battery_dispatcher.h	2026-12-15 22:36:17
+@@ -13,6 +13,7 @@
+ #include "third_party/blink/renderer/modules/battery/battery_status.h"
+ #include "third_party/blink/renderer/modules/modules_export.h"
+ #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
++#include "third_party/blink/renderer/platform/scheduler/public/post_cancellable_task.h"
+ 
+ namespace blink {
+ 
+@@ -37,14 +38,14 @@
+   void UpdateBatteryStatus(const BatteryStatus&);
+ 
+   // The status the device profile describes, or nullopt when this process has
+-  // no profile or the profile carries no battery section. Deterministic: the
+-  // same profile always produces the same status, which is what keeps two
+-  // reads in one launch equal.
++  // no profile or the profile carries no battery section. A function of the
++  // profile and the wall clock alone, which is what keeps two reads in one
++  // launch, and two processes of one browser, equal.
+   static std::optional<BatteryStatus> ProfileBatteryStatus();
+ 
+   // Hands the profile's status to the controllers. Posted from StartListening
+-  // rather than called inline.
+-  void DeliverProfileBatteryStatus();
++  // rather than called inline, then every minute while a page listens.
++  void DeliverProfileBatteryStatus(LocalDOMWindow*);
+ 
+   // Inherited from PlatformEventDispatcher.
+   void StartListening(LocalDOMWindow*) override;
+@@ -53,6 +54,7 @@
+   HeapMojoRemote<device::mojom::blink::BatteryMonitor> monitor_;
+   BatteryStatus battery_status_;
+   bool has_latest_data_;
++  TaskHandle profile_task_;
+ };
+ 
+ }  // namespace blink

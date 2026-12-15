@@ -155,3 +155,4 @@
 0159-startup-no-infobar-for-host-resolver-rules.patch
 0160-webauthn-mac-and-windows-personas-report-their-platform-authenticator.patch
 0161-compose-voices-key-on-the-claimed-platforms-languages.patch
+0162-battery-the-charge-follows-the-clock.patch
