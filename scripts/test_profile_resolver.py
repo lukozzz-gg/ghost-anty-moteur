@@ -862,11 +862,19 @@ class CompositionTests(unittest.TestCase):
 
     def test_voices_are_keyed_on_the_named_application_locale(self) -> None:
         table = resolver.load_dispersion()["voices"]
-        self.assertEqual("en-US", resolver._language_key("en-US", table))
-        self.assertEqual("fr-FR", resolver._language_key("fr-FR", table))
-        self.assertEqual("de-DE", resolver._language_key("de-DE", table))
-        self.assertEqual("", resolver._language_key("vi-VN", table))
-        self.assertEqual("", resolver._language_key(None, table))
+        windows = {"platform": "windows", "os_release": "windows-11"}
+        mac = {"platform": "macos", "os_release": "macos-26-6-2"}
+        for tag, parents, key in (("en-US", windows, "en-US"), ("fr-FR", windows, "fr-FR"),
+                                  ("de-DE", windows, "de-DE"), ("vi-VN", windows, ""),
+                                  (None, windows, ""), ("fr-FR", mac, "fr-FR"), ("de-DE", mac, "")):
+            self.assertEqual(key, resolver._language_key(tag, table, parents), (tag, parents))
+        # Every platform composes in every language the table names.
+        tags = sorted({s["key"]["languages"] for s in table["option_sets"]} - {""})
+        for persona in ("windows", "macos", "linux"):
+            for tag in tags:
+                profile = resolver.resolve_profile(
+                    dict(BASE_CONFIG, fingerprint_platform=persona, fingerprint_locale=tag))
+                self.assertTrue(profile["speech"]["voices"], (persona, tag))
         # A single tag keys on itself and a list on its first tag. The table
         # used to be keyed on whole lists, so the bare tag the launchers pass
         # matched no key and the persona lost its own voice set.

@@ -916,15 +916,22 @@ def _option_set(axis: str, table: Mapping[str, Any], parents: Mapping[str, Any])
     return list(matches[0]["options"])
 
 
-def _language_key(locale_tag: Any, table: Mapping[str, Any]) -> str:
+def _language_key(locale_tag: Any, table: Mapping[str, Any],
+                  parents: Mapping[str, Any]) -> str:
     """Total projection of the named application locale onto the voices table's keys.
 
     The key is the locale's tag, never the Accept-Language list: a single
     `--fingerprint-locale` tag writes no list, and the voices a machine has
     installed follow the language it was set up in. Computed before the draw,
     so it is a key projection and never a fallback after a failed match.
+
+    Only the sets of the platform and OS release already resolved count: the
+    Windows sets name languages macOS and Linux have none for, and projecting a
+    de-DE Mac onto them stopped the browser at launch.
     """
-    available = {entry["key"]["languages"] for entry in table["option_sets"]}
+    available = {entry["key"]["languages"] for entry in table["option_sets"]
+                 if all(parents.get(name) == value for name, value in entry["key"].items()
+                        if name != "languages")}
     if isinstance(locale_tag, str) and locale_tag in available:
         return locale_tag
     return ""
@@ -1782,7 +1789,7 @@ def _resolve_internal(config: Mapping[str, Any] | None = None, **overrides: Any)
             # depends on where in this loop it happens.
             locale_sources = _resolve_locale_surface(profile, cfg, host, locale_entry)
             parents["languages"] = _language_key(
-                _named_locale_tag(profile.get("locale")), table)
+                _named_locale_tag(profile.get("locale")), table, parents)
         options = _option_set(axis, table, parents)
         options = _servable(axis, table["servability"], options, host_for_axes, dropped)
         if not options:

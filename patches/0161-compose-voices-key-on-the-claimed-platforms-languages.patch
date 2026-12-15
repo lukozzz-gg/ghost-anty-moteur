@@ -1,0 +1,48 @@
+Subject: [PATCH] compose: the voices key only names languages the claimed platform has
+
+The voices table has sets for 32 languages under Windows and 4 under macOS
+and Linux. ProjectLanguages looked the locale up in every platform's sets, so
+a de-DE, es-ES or it-IT Mac projected onto a Windows-only language, found no
+option set and stopped at launch. Only the sets of the platform and OS release
+already resolved count; a language they do not name projects onto the empty
+set, which is the platform's own voices.
+
+--- a/base/apostate/compose.cc
++++ b/base/apostate/compose.cc
+@@ -188,13 +188,25 @@
+ // fallback after a failed match: option-set matching stays exact and total, and
+ // there is never a miss to recover from. A locale nobody measured, and a launch
+ // that named none, project onto the empty-string set.
++//
++// Only the sets of the platform and OS release already resolved count: the
++// Windows sets name languages macOS and Linux have none for, and projecting a
++// de-DE Mac onto them stopped the browser at launch.
+ std::string ProjectLanguages(const DispersionAxis& axis,
++                             const std::map<std::string, std::string>& resolved,
+                              std::string_view locale_tag) {
+   for (const DispersionOptionSet& option_set : axis.option_sets) {
++    bool matches = true;
+     for (const ConditionKey& entry : option_set.key) {
+-      if (entry.name == "languages" && entry.value == locale_tag) {
+-        return std::string(locale_tag);
++      if (entry.name == "languages") {
++        matches = matches && entry.value == locale_tag;
++        continue;
+       }
++      const auto it = resolved.find(std::string(entry.name));
++      matches = matches && it != resolved.end() && it->second == entry.value;
++    }
++    if (matches) {
++      return std::string(locale_tag);
+     }
+   }
+   return std::string();
+@@ -1437,7 +1449,7 @@
+           locale_tag = ComposedLocaleTag(*list);
+         }
+       }
+-      resolved["languages"] = ProjectLanguages(axis, locale_tag);
++      resolved["languages"] = ProjectLanguages(axis, resolved, locale_tag);
+     }
+ 
+     // An axis that hangs off the anchor has nothing to hang off when the GPU
