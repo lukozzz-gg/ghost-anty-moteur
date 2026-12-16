@@ -28,7 +28,7 @@ Chrome itself goes from 0.092 to 0.131 when the authenticator is taken away.
 +  if (const base::apostate::Profile* profile = base::apostate::Profile::Get();
 +      profile && profile->ua_platform() &&
 +      (*profile->ua_platform() == "macOS" ||
-+       (!BUILDFLAG(IS_WIN) && *profile->ua_platform() == "Windows"))) {
++       (*profile->ua_platform() == "Windows" && !BUILDFLAG(IS_WIN)))) {
 +    std::move(callback).Run(true);
 +    return;
 +  }
