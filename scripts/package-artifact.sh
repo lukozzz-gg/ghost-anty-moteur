@@ -74,6 +74,10 @@ v8_context_snapshot.bin
 dxcompiler.dll
 d3dcompiler_47.dll
 locales'
+    # <version>.manifest: the side-by-side assembly chrome.exe names; without it
+    # Windows refuses to start the browser.
+    required="$required
+$(cat "$REPO_ROOT/build/CHROMIUM_VERSION").manifest"
     optional='libEGL.dll
 libGLESv2.dll
 vk_swiftshader.dll

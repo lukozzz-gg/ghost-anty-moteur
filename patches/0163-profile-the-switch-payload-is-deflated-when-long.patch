@@ -1,0 +1,262 @@
+Subject: [PATCH] profile: the switch payload is deflated when long
+
+Every child process gets the composed profile in --apostate-profile. A Mac
+persona names about 2,000 fonts: 35,288 characters of base64 measured on
+2026-12-16, over the 32,767 Windows allows a command line. No child process
+started and the browser stopped, so a Mac profile never opened on Windows.
+A payload over 8 KB of JSON is now deflated ("z." + base64); plain base64 is
+still read, so operators keep writing it the way the documentation says.
+
+--- a/base/apostate/compose.cc
++++ b/base/apostate/compose.cc
+@@ -18,7 +18,6 @@
+ #include "base/apostate/dispersion_tables.h"
+ #include "base/apostate/explain.h"
+ #include "base/apostate/profile.h"
+-#include "base/base64.h"
+ #include "base/base_switches.h"
+ #include "base/check.h"
+ #include "base/check_op.h"
+@@ -2020,9 +2019,7 @@
+     return std::nullopt;
+   }
+ 
+-  // Base64EncodeEarlyStartup rather than Base64Encode: this runs before
+-  // FeatureList exists and the ordinary entry point consults a base::Feature.
+-  return Base64EncodeEarlyStartup(as_byte_span(*json));
++  return Profile::EncodePayload(*json);
+ }
+ 
+ std::string ComposedLocaleTag(std::string_view locale) {
+--- a/base/apostate/profile.cc
++++ b/base/apostate/profile.cc
+@@ -10,6 +10,7 @@
+ #include <optional>
+ #include <string_view>
+ #include <utility>
++#include <vector>
+ 
+ #include "base/apostate/compose.h"
+ #include "base/apostate/explain.h"
+@@ -21,8 +22,11 @@
+ #include "base/json/json_writer.h"
+ #include "base/logging.h"
+ #include "base/no_destructor.h"
++#include "base/numerics/byte_conversions.h"
++#include "base/numerics/safe_conversions.h"
+ #include "base/strings/string_util.h"
+ #include "base/values.h"
++#include "third_party/zlib/zlib.h"
+ 
+ namespace base::apostate {
+ 
+@@ -182,15 +186,14 @@
+ // PayloadWithSuppliedCredentials carries: base::Value has no 64-bit integer
+ // type, six real profile fields are held as doubles, and the default writer
+ // would append ".0" to each and emit a profile that fails the schema the
+-// packages validate against. Base64EncodeEarlyStartup because this runs before
+-// FeatureList exists and the ordinary entry point consults a base::Feature.
+-std::optional<std::string> EncodePayload(const DictValue& payload) {
++// packages validate against.
++std::optional<std::string> EncodeDict(const DictValue& payload) {
+   const std::optional<std::string> json = WriteJsonWithOptions(
+       payload, JSONWriter::OPTIONS_OMIT_DOUBLE_TYPE_PRESERVATION);
+   if (!json) {
+     return std::nullopt;
+   }
+-  return Base64EncodeEarlyStartup(as_byte_span(*json));
++  return Profile::EncodePayload(*json);
+ }
+ 
+ }  // namespace
+@@ -298,12 +301,61 @@
+ // static
+ void Profile::SetForTesting(const Profile* profile) {
+   g_profile_for_testing = profile;
++}
++
++// static
++std::string Profile::EncodePayload(const std::string& json) {
++  // Short payloads stay in plain base64, readable with standard tools.
++  constexpr size_t kPlainLimit = 8192;
++  if (json.size() > kPlainLimit) {
++    uLongf size = compressBound(static_cast<uLong>(json.size()));
++    std::vector<uint8_t> packed(4 + size);
++    span(packed).first<4>().copy_from(
++        U32ToLittleEndian(checked_cast<uint32_t>(json.size())));
++    if (compress2(span(packed).subspan(4u).data(), &size,
++                  as_byte_span(json).data(), static_cast<uLong>(json.size()),
++                  Z_BEST_COMPRESSION) == Z_OK) {
++      packed.resize(4 + size);
++      return "z." + Base64EncodeEarlyStartup(packed);
++    }
++  }
++  // Base64EncodeEarlyStartup rather than Base64Encode: this runs before
++  // FeatureList exists and the ordinary entry point consults a base::Feature.
++  return Base64EncodeEarlyStartup(as_byte_span(json));
++}
++
++// static
++bool Profile::DecodePayload(const std::string& encoded, std::string* json) {
++  constexpr uint32_t kMaxSize = 16 * 1024 * 1024;
++  const std::optional<std::string_view> packed_text =
++      RemovePrefix(encoded, "z.");
++  if (!packed_text) {
++    return Base64Decode(encoded, json);
++  }
++  const std::optional<std::vector<uint8_t>> packed = Base64Decode(*packed_text);
++  if (!packed || packed->size() <= 4) {
++    return false;
++  }
++  const uint32_t size = U32FromLittleEndian(span(*packed).first<4>());
++  if (size > kMaxSize) {
++    return false;
++  }
++  std::string out(size, '\0');
++  uLongf out_size = size;
++  const auto stream = span(*packed).subspan(4u);
++  if (uncompress(as_writable_byte_span(out).data(), &out_size, stream.data(),
++                 static_cast<uLong>(stream.size())) != Z_OK ||
++      out_size != size) {
++    return false;
++  }
++  *json = std::move(out);
++  return true;
+ }
+ 
+ // static
+ bool Profile::PayloadDescribesDevice(const std::string& encoded) {
+   std::string json;
+-  if (!Base64Decode(encoded, &json)) {
++  if (!Profile::DecodePayload(encoded, &json)) {
+     return true;
+   }
+   std::optional<DictValue> dict = JSONReader::ReadDict(json, JSON_PARSE_RFC);
+@@ -330,7 +382,7 @@
+ // static
+ std::string Profile::LocaleInPayload(const std::string& encoded) {
+   std::string json;
+-  if (!Base64Decode(encoded, &json)) {
++  if (!Profile::DecodePayload(encoded, &json)) {
+     return std::string();
+   }
+   std::optional<DictValue> dict = JSONReader::ReadDict(json, JSON_PARSE_RFC);
+@@ -366,8 +418,8 @@
+     const std::string& composed) {
+   std::string supplied_json;
+   std::string composed_json;
+-  if (!Base64Decode(supplied, &supplied_json) ||
+-      !Base64Decode(composed, &composed_json)) {
++  if (!Profile::DecodePayload(supplied, &supplied_json) ||
++      !Profile::DecodePayload(composed, &composed_json)) {
+     return std::nullopt;
+   }
+   std::optional<DictValue> dict =
+@@ -397,9 +449,7 @@
+   if (!json) {
+     return std::nullopt;
+   }
+-  // Base64EncodeEarlyStartup rather than Base64Encode: this runs before
+-  // FeatureList exists and the ordinary entry point consults a base::Feature.
+-  return Base64EncodeEarlyStartup(as_byte_span(*json));
++  return Profile::EncodePayload(*json);
+ }
+ 
+ // static
+@@ -585,7 +635,7 @@
+   credentials->reset();
+ 
+   std::string json;
+-  if (!Base64Decode(encoded, &json)) {
++  if (!Profile::DecodePayload(encoded, &json)) {
+     return std::nullopt;
+   }
+   std::optional<DictValue> dict = JSONReader::ReadDict(json, JSON_PARSE_RFC);
+@@ -607,7 +657,7 @@
+   // a secret in everything that serialises one.
+   // wiring-exempt: proxy_credentials - kept out of the device-profile schema.
+   dict->Remove("proxy_credentials");
+-  return EncodePayload(*dict);
++  return EncodeDict(*dict);
+ }
+ 
+ // static
+@@ -625,7 +675,7 @@
+     payload.Set("device_profile", DictValue());
+   } else {
+     std::string json;
+-    if (!Base64Decode(encoded, &json)) {
++    if (!Profile::DecodePayload(encoded, &json)) {
+       return std::nullopt;
+     }
+     std::optional<DictValue> dict = JSONReader::ReadDict(json, JSON_PARSE_RFC);
+@@ -638,7 +688,7 @@
+   // ParseOrNull reads this key before it unwraps an envelope.
+   // wiring-exempt: proxy_credentials - kept out of the device-profile schema.
+   payload.Set("proxy_credentials", CredentialsBlock(credentials));
+-  return EncodePayload(payload);
++  return EncodeDict(payload);
+ }
+ 
+ // static
+@@ -747,7 +797,7 @@
+ // static
+ Profile* Profile::ParseOrNull(const std::string& encoded) {
+   std::string json;
+-  if (!Base64Decode(encoded, &json)) {
++  if (!Profile::DecodePayload(encoded, &json)) {
+     LOG(ERROR) << "apostate: profile switch is not valid base64; ignoring";
+     return nullptr;
+   }
+--- a/base/apostate/profile.h
++++ b/base/apostate/profile.h
+@@ -102,6 +102,14 @@
+   // with a composed one and launch happily, which is the outcome that refusal
+   // exists to prevent.
+   static bool PayloadDescribesDevice(const std::string& encoded);
++
++  // The switch value for a payload's JSON, and back. A long payload is
++  // deflated ("z." + base64 of a 4-byte size and a zlib stream): a Mac persona
++  // names about 2,000 fonts, and its plain base64 is over the 32,767 characters
++  // Windows allows a command line, so no child process started and the browser
++  // stopped. DecodePayload also takes plain base64, the form operators write.
++  static std::string EncodePayload(const std::string& json);
++  static bool DecodePayload(const std::string& encoded, std::string* json);
+ 
+   // The locale a payload names, in the form it names it: `locale.application`
+   // when present, else the `locale.accept_languages` list, else the empty
+--- a/base/apostate/profile_unittest.cc
++++ b/base/apostate/profile_unittest.cc
+@@ -12,6 +12,7 @@
+ #include "base/base64.h"
+ #include "base/base_switches.h"
+ #include "base/command_line.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/test/scoped_command_line.h"
+@@ -40,6 +41,24 @@
+ // A refusal is reported, never approximated. Each of these is a value where a
+ // reasonable-looking guess exists and taking it would authenticate as somebody
+ // the operator did not name.
++TEST(ApostateProfileTest, LongPayloadFitsAWindowsCommandLine) {
++  std::string json = "{\"fonts\":[";
++  for (int i = 0; i < 2500; ++i) {
++    json += "\"Font Family " + NumberToString(i * 7919) + "\",";
++  }
++  json += "\"x\"]}";
++  const std::string encoded = Profile::EncodePayload(json);
++  EXPECT_LT(encoded.size(), 30000u);
++  std::string decoded;
++  ASSERT_TRUE(Profile::DecodePayload(encoded, &decoded));
++  EXPECT_EQ(decoded, json);
++  // Plain base64, the form operators write, and a damaged payload.
++  ASSERT_TRUE(Profile::DecodePayload(Base64Encode("{}"), &decoded));
++  EXPECT_EQ(decoded, "{}");
++  EXPECT_FALSE(Profile::DecodePayload(
++      encoded.substr(0, encoded.size() - 400), &decoded));
++}
++
+ TEST(ApostateProxyCredentialsTest, RefusesRatherThanGuessing) {
+   struct Case {
+     std::string_view value;
