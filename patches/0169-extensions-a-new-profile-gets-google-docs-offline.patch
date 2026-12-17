@@ -1,0 +1,24 @@
+Subject: [PATCH] extensions: a new profile gets Google Docs Offline
+
+Google Chrome installs Google Docs Offline into every new profile, from the
+Web Store. A page can fetch its page_embed_script.js, so a browser that says
+Google Chrome and has no such extension is told apart; fingerprint-scan.com
+adds 15 points for it (2026-12-16). Chromium has the code and keeps it for
+the Google Chrome build.
+
+--- a/chrome/browser/extensions/preinstalled_extensions.cc
++++ b/chrome/browser/extensions/preinstalled_extensions.cc
+@@ -203,11 +203,11 @@
+   // extensions; they are installed from the webstore and don't get access to
+   // component only APIs. Must be used with ManifestLocation::kInternal to allow
+   // CWS to download certain extensions.
+-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
++  // Apostate: not only in a Google Chrome build. Any page can ask for a file of
++  // Google Docs Offline, and every new Google Chrome profile has it.
+   if (perform_new_installation_) {
+     AddExtension(extension_misc::kDocsOfflineExtensionId, prefs);
+   }
+-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ 
+ #if BUILDFLAG(ENABLE_PLATFORM_APPS)
+   // First, check if this is for a migration from around 2013. Likely not.
