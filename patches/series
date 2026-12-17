@@ -163,3 +163,4 @@
 0167-startup-a-profiles-own-copy-never-opens-without-its-profile.patch
 0168-scroll-a-mac-rounds-the-legacy-scrollbar-width.patch
 0169-extensions-every-profile-has-google-docs-offline.patch
+0170-extensions-google-docs-offline-is-unpacked-without-waiting.patch

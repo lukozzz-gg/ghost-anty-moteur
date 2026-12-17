@@ -1,0 +1,28 @@
+Subject: [PATCH] extensions: Google Docs Offline is unpacked without waiting
+
+Chromium unpacks an extension installed by default at the lowest priority.
+Google Docs Offline is the only one here (0169) and a page can tell that it
+is missing (15 points on fingerprint-scan.com). It was downloaded in 2 to 3 s
+and then waited for a quiet processor: 2.2 s on an idle Mac, 6 to 16 s on a
+PC, 21 to 38 s on a busy one (measured on 2026-12-17).
+
+--- a/extensions/browser/crx_installer.cc
++++ b/extensions/browser/crx_installer.cc
+@@ -1361,12 +1361,11 @@
+ 
+ base::SequencedTaskRunner* CrxInstaller::GetUnpackerTaskRunner() {
+   if (!unpacker_task_runner_) {
+-    bool low_priority =
+-        (creation_flags_ & Extension::WAS_INSTALLED_BY_DEFAULT) &&
+-        !(creation_flags_ & Extension::WAS_INSTALLED_BY_OEM);
+-    unpacker_task_runner_ = GetOneShotFileTaskRunner(
+-        low_priority ? base::TaskPriority::BEST_EFFORT
+-                     : base::TaskPriority::USER_VISIBLE);
++    // Apostate: the only extension installed by default is Google Docs Offline,
++    // and a page can tell that it is missing. At the lowest priority a busy
++    // computer took 21 to 38 s to unpack it.
++    unpacker_task_runner_ =
++        GetOneShotFileTaskRunner(base::TaskPriority::USER_VISIBLE);
+   }
+   return unpacker_task_runner_.get();
+ }
