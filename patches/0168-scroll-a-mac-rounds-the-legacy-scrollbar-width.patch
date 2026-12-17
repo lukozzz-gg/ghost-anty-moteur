@@ -1,0 +1,27 @@
+Subject: [PATCH] scroll: a Mac rounds the legacy scrollbar width
+
+A Windows persona at 125% measured a 14 px scrollbar on a Mac, where Google
+Chrome on Windows measures 15: the Fluent theme rounds the width and the Mac
+theme cut it.
+
+--- a/third_party/blink/renderer/core/scroll/scrollbar_theme_mac.cc
++++ b/third_party/blink/renderer/core/scroll/scrollbar_theme_mac.cc
+@@ -27,6 +27,7 @@
+ 
+ #include <variant>
+ 
++#include "base/numerics/safe_conversions.h"
+ #include "skia/ext/skia_utils_mac.h"
+ #include "third_party/blink/public/common/input/web_mouse_event.h"
+ #include "third_party/blink/public/platform/mac/web_scrollbar_theme.h"
+@@ -320,7 +321,9 @@
+     return 0;
+   const auto& painter_values =
+       GetScrollbarPainterValues(UsesOverlayScrollbars(), scrollbar_width);
+-  return painter_values.track_box_width * scale_from_dip;
++  // Apostate: rounded, as the scrollbars of Chrome on Windows and Linux are. A
++  // persona at 125% measured 14 px; on a Mac the scale is 1 or 2, no change.
++  return base::ClampRound(painter_values.track_box_width * scale_from_dip);
+ }
+ 
+ bool ScrollbarThemeMac::UsesOverlayScrollbars() const {
