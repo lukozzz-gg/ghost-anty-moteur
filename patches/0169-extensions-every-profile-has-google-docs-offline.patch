@@ -1,0 +1,24 @@
+Subject: [PATCH] extensions: every profile has Google Docs Offline
+
+Google Chrome installs Google Docs Offline into every new profile, from the
+Web Store. A page can fetch its page_embed_script.js, so a browser that says
+Google Chrome and has no such extension is told apart; fingerprint-scan.com
+adds 15 points for it (2026-12-16). Chromium keeps the code for the Google
+Chrome build and asks once, at profile creation: a profile closed in its
+first seconds never got it. It is asked for at each start here.
+
+--- a/chrome/browser/extensions/preinstalled_extensions.cc
++++ b/chrome/browser/extensions/preinstalled_extensions.cc
+@@ -273,6 +273,12 @@
+     }
+   }
+ #endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
++
++  // Apostate: not only in a Google Chrome build. Any page can ask for a file of
++  // Google Docs Offline, and every Google Chrome profile has it. Asked for at
++  // each start: one that is installed is left alone, and a profile closed
++  // before the download ended, or made by an older build, gets it next time.
++  AddExtension(extension_misc::kDocsOfflineExtensionId, prefs);
+ 
+   ExternalProviderImpl::SetPrefs(std::move(prefs));
+ }

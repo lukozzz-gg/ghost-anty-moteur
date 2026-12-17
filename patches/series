@@ -162,4 +162,4 @@
 0166-native-theme-a-windows-or-linux-persona-reserves-its-scrollbar.patch
 0167-startup-a-profiles-own-copy-never-opens-without-its-profile.patch
 0168-scroll-a-mac-rounds-the-legacy-scrollbar-width.patch
-0169-extensions-a-new-profile-gets-google-docs-offline.patch
+0169-extensions-every-profile-has-google-docs-offline.patch
