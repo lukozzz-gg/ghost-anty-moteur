@@ -157,3 +157,4 @@
 0161-compose-voices-key-on-the-claimed-platforms-languages.patch
 0162-battery-the-charge-follows-the-clock.patch
 0163-profile-the-switch-payload-is-deflated-when-long.patch
+0164-os-crypt-the-launcher-can-hand-over-the-encryption-password.patch
