@@ -1,0 +1,27 @@
+Subject: [PATCH] startup: a profile's own copy never opens without its profile
+
+Ghost Anty starts each profile from a copy named ghost-<id>, to give it an
+icon. A copy pinned to the taskbar or the Dock, or reopened by macOS at login,
+started as a plain Chromium with no proxy and no fingerprint: the sites saw
+the owner's address. That launch now stops before anything is read.
+
+--- a/chrome/app/chrome_main_delegate.cc
++++ b/chrome/app/chrome_main_delegate.cc
+@@ -1248,6 +1248,17 @@
+   // Browser only. A child carries --type and is given its credentials inside
+   // the profile envelope, which is the only channel it has.
+   if (command_line.GetSwitchValueASCII(switches::kProcessType).empty()) {
++    // A launcher may start each profile from its own copy of the browser, named
++    // ghost-<id>, so that the profile has an icon of its own. The taskbar pin,
++    // the Dock and the windows macOS reopens at login start that copy with no
++    // proxy and no fingerprint, from the owner's address. Such a launch stops.
++    if (!command_line.HasSwitch(base::apostate::switches::kFingerprint)) {
++      for (const auto& part : command_line.GetProgram().GetComponents()) {
++        if (base::StartsWith(part, FILE_PATH_LITERAL("ghost-"))) {
++          return content::RESULT_CODE_NORMAL_EXIT;
++        }
++      }
++    }
+     base::apostate::Profile::AdoptLaunchProxyCredentials();
+   }
+ #endif  // !defined(BUILDING_CHROME_RENDERER)

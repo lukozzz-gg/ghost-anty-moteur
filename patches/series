@@ -158,3 +158,6 @@
 0162-battery-the-charge-follows-the-clock.patch
 0163-profile-the-switch-payload-is-deflated-when-long.patch
 0164-os-crypt-the-launcher-can-hand-over-the-encryption-password.patch
+0165-dom-last-modified-in-the-profiles-timezone.patch
+0166-native-theme-a-windows-or-linux-persona-reserves-its-scrollbar.patch
+0167-startup-a-profiles-own-copy-never-opens-without-its-profile.patch

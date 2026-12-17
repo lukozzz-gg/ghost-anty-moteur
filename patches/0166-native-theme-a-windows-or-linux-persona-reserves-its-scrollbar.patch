@@ -1,0 +1,31 @@
+Subject: [PATCH] native_theme: a Windows or Linux persona on a Mac reserves its scrollbar
+
+A Mac with a trackpad draws scrollbars over the page, so a Windows persona
+opened on it measured a 0 px scrollbar where Google Chrome on Windows
+measures 15. The persona's platform now decides, and the legacy style of
+macOS is 15 px wide too.
+
+--- a/ui/native_theme/os_settings_provider_mac.mm
++++ b/ui/native_theme/os_settings_provider_mac.mm
+@@ -9,6 +9,7 @@
+ 
+ #include <optional>
+ 
++#include "base/apostate/profile.h"
+ #include "base/feature_list.h"
+ #include "ui/base/cocoa/defaults_utils.h"
+ #include "ui/base/ui_base_features.h"
+@@ -153,6 +154,13 @@
+ }
+ 
+ bool OsSettingsProviderMac::PrefersOverlayScrollbars() const {
++  // Apostate: only a Mac lays a page out with no room for a scrollbar. Chrome
++  // on Windows and Linux reserves 15 px, the width of the legacy style here.
++  if (const base::apostate::Profile* profile = base::apostate::Profile::Get();
++      profile && profile->ua_platform() &&
++      *profile->ua_platform() != "macOS") {
++    return false;
++  }
+   return [NSScroller preferredScrollerStyle] == NSScrollerStyleOverlay;
+ }
+ 

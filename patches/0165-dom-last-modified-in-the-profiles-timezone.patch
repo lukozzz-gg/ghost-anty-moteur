@@ -1,0 +1,30 @@
+Subject: [PATCH] dom: document.lastModified in the profile's timezone
+
+Document::lastModified formats with base::Time::LocalExplode, which asks the
+operating system. The profile's zone is set in ICU, so on a profile whose
+proxy is in another zone the string gave the host's zone away: -480 minutes
+from Date on a Tokyo profile opened in Paris, 0 on Google Chrome (measured on
+2026-12-16 on Windows and macOS). Fury (github.com/furyteamtop) found the same
+on its own engine; this is a separate fix, with the helper Blink already has.
+
+--- a/third_party/blink/renderer/core/dom/document.cc
++++ b/third_party/blink/renderer/core/dom/document.cc
+@@ -419,6 +419,7 @@
+ #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+ #include "third_party/blink/renderer/platform/widget/frame_widget.h"
+ #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
++#include "third_party/blink/renderer/platform/wtf/date_math.h"
+ #include "third_party/blink/renderer/platform/wtf/functional.h"
+ #include "third_party/blink/renderer/platform/wtf/hash_functions.h"
+ #include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
+@@ -7228,7 +7229,9 @@
+ String Document::lastModified() const {
+   base::Time time = lastModifiedTime().value_or(base::Time::Now());
+   base::Time::Exploded exploded;
+-  time.LocalExplode(&exploded);
++  // Apostate: LocalExplode asks the operating system, and the profile's zone is
++  // set in ICU, so this string gave the host's zone away next to Date's.
++  (base::Time::UnixEpoch() + ConvertToLocalTime(time)).UTCExplode(&exploded);
+   return String(base::StringPrintf(
+       "%02d/%02d/%04d %02d:%02d:%02d", exploded.month, exploded.day_of_month,
+       exploded.year, exploded.hour, exploded.minute, exploded.second));
